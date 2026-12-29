@@ -1,0 +1,28 @@
+# local env & secrets
+.env
+.env.*
+!.env.example
+*.pem
+keys.json
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# node
+node_modules/
+npm-debug.log*
+.DS_Store
+
+# vercel
+.vercel
+
+# local artefacts
+tmp/
+out/
+*.log
