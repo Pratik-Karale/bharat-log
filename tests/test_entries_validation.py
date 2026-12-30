@@ -48,6 +48,13 @@ def test_entry_validation_rejects_noncanonical_values_and_extra_fields():
     assert caught.value.detail["code"] == "INVALID_FIELDS"
 
 
+def test_entry_validation_trims_only_outer_field_whitespace():
+    fields = dict(FIXTURES["records"][0]["fields"])
+    fields["applicant_name"] = "  RAMESH K JADHAV  "
+    validated = _validate_payload(_payload(fields))
+    assert validated["fields"]["applicant_name"] == "RAMESH K JADHAV"
+
+
 def test_entry_route_rejects_unknown_type_without_database_access():
     async def request():
         payload = _payload()

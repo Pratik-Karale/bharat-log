@@ -20,14 +20,14 @@ class MemoryNodeCursor:
             self.row = {"hash": self.nodes.get((params[0], params[1]))}
             if self.row["hash"] is None:
                 self.row = None
-            return
+            return self
         if query.startswith("INSERT INTO log.nodes"):
             level, position, value = 0, params[0], params[1]
             if len(params) == 3:
                 level, position, value = params
             self.nodes[(level, position)] = value
             self.row = None
-            return
+            return self
         raise AssertionError(f"unexpected query: {query}")
 
     def fetchone(self):

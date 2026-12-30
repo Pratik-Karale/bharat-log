@@ -6,16 +6,16 @@ from .crypto import largest_pow2_less, node_hash
 
 
 class NodeCursor(Protocol):
-    def execute(self, query: str, params: tuple = ()) -> object: ...
+    def execute(self, query: str, params: tuple = ()) -> "NodeCursor": ...
     def fetchone(self) -> dict | None: ...
 
 
 def _node(cursor: NodeCursor, level: int, position: int) -> bytes:
-    cursor.execute(
+    result = cursor.execute(
         "SELECT hash FROM log.nodes WHERE level = %s AND pos = %s",
         (level, position),
     )
-    row = cursor.fetchone()
+    row = result.fetchone()
     if row is None:
         raise LookupError(f"missing Merkle node at level {level}, position {position}")
     return bytes(row["hash"])

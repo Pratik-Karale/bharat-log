@@ -106,7 +106,7 @@ def _record_refusal(connection, witness_id: str, reason: str, presented: dict,
     return row["evidence_id"]
 
 
-def tick_witness(witness_id: str) -> dict:
+def tick_witness(witness_id: str, *, direct: bool = False) -> dict:
     configured = _witness_config(witness_id)
     settings = get_settings()
     try:
@@ -114,7 +114,7 @@ def tick_witness(witness_id: str) -> dict:
     except (KeyError, ValueError) as exc:
         raise RuntimeError("witness signing key is not configured correctly") from exc
 
-    with db.connect() as connection:
+    with db.connect(direct=direct) as connection:
         connection.execute(
             "SELECT pg_advisory_xact_lock(hashtext(%s))",
             (f"bharatlog.witness.{witness_id}",),

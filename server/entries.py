@@ -3,13 +3,15 @@
 import base64
 import logging
 import re
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import psycopg
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
+from psycopg.types.json import Jsonb
 
 from . import db, tree_store
 from .config import get_settings
@@ -24,10 +26,10 @@ from .crypto import (
 )
 from .public_api import _checkpoint
 from .qr import Receipt, encode_receipt
+from .record_validation import validate_record_fields
 from .record_types import RECORD_TYPES
 
 router = APIRouter()
-IST = ZoneInfo("Asia/Kolkata")
 logger = logging.getLogger(__name__)
 REQUIRED = {
     "record_type",
@@ -70,49 +72,13 @@ def _validate_payload(payload: object) -> dict:
         )
 
     record_type = payload["record_type"]
-    if not isinstance(record_type, str) or record_type not in RECORD_TYPES:
-        _failure("UNKNOWN_RECORD_TYPE", "Unknown record type.", 422)
-    schema = RECORD_TYPES[record_type]
     issuer_key_id = payload["issuer_key_id"]
-    if issuer_key_id != schema["issuer_key_id"]:
-        _failure("ISSUER_KEY_MISMATCH", "Issuer key does not match record type.", 422)
-
-    issued_at = payload["issued_at"]
-    try:
-        parsed_date = date.fromisoformat(issued_at) if isinstance(issued_at, str) else None
-    except ValueError:
-        parsed_date = None
-    if parsed_date is None or parsed_date.isoformat() != issued_at:
-        _failure("INVALID_ISSUED_AT", "issued_at must be a valid YYYY-MM-DD date.", 422)
-    if parsed_date > datetime.now(IST).date() + timedelta(days=1):
-        _failure("INVALID_ISSUED_AT", "issued_at cannot be more than one day in the future.", 422)
-
-    fields = payload["fields"]
-    errors = []
-    if not isinstance(fields, dict):
-        _failure("INVALID_FIELDS", "fields must be an object.", 422, {"errors": []})
-    expected_names = {item["name"] for item in schema["fields"]}
-    if set(fields) != expected_names:
-        for name in sorted(expected_names - set(fields)):
-            errors.append({"field": name, "message": "Field is required."})
-        for name in sorted(set(fields) - expected_names):
-            errors.append({"field": name, "message": "Field is not part of this record type."})
-    for spec in schema["fields"]:
-        value = fields.get(spec["name"])
-        if not isinstance(value, str):
-            errors.append({"field": spec["name"], "message": "Value must be a string."})
-        elif spec["kind"] == "enum":
-            if value not in spec["values"]:
-                errors.append({"field": spec["name"], "message": "Value is not an allowed option."})
-        elif not re.fullmatch(spec["pattern"], value):
-            errors.append({"field": spec["name"], "message": "Value does not match the required format."})
-        elif spec["kind"] == "date":
-            try:
-                date.fromisoformat(value)
-            except ValueError:
-                errors.append({"field": spec["name"], "message": "Value is not a real calendar date."})
-    if errors:
-        _failure("INVALID_FIELDS", "One or more fields are invalid.", 422, {"errors": errors})
+    parsed_date, fields = validate_record_fields(
+        record_type,
+        issuer_key_id,
+        payload["issued_at"],
+        payload["fields"],
+    )
 
     if payload["kind"] not in ("issue", "correction", "revocation"):
         _failure("INVALID_REQUEST", "kind must be issue, correction, or revocation.")
@@ -203,6 +169,88 @@ def _submission_response(connection, entry: dict, payload: dict, checkpoint_size
     }
 
 
+def _store_private_record(connection, submission: dict, response: dict, record_id: UUID):
+    from .pdf import render_final_pdf
+
+    receipt = response["receipt"]
+    qr = base64.b64decode(receipt["qr_b64"], validate=True)
+    logged_at = datetime.fromisoformat(response["logged_at"].replace("Z", "+00:00"))
+    issued_at = submission["issued_at"]
+    final_pdf = render_final_pdf(
+        submission["record_type"],
+        submission["issuer_key_id"],
+        issued_at,
+        submission["fields"],
+        submission["kind"],
+        qr,
+        receipt["receipt_code"],
+        logged_at,
+    )
+    backfilled = logged_at.astimezone(ZoneInfo("Asia/Kolkata")).date() > (
+        issued_at + timedelta(days=1)
+    )
+    connection.execute(
+        """
+        INSERT INTO issuer.records
+            (record_id, record_type, issuer_key_id, fields, issued_at, salt, h_doc,
+             prev_leaf, prev_index, link_token, kind, idx, tree_size, leaf,
+             issuer_sig, qr, receipt_code, backfilled, final_pdf)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """,
+        (
+            record_id,
+            submission["record_type"],
+            submission["issuer_key_id"],
+            Jsonb(submission["fields"]),
+            issued_at,
+            submission["salt"],
+            submission["h_doc"],
+            submission["prev_leaf"],
+            response["prev_index"],
+            submission["link_token"],
+            submission["kind"],
+            response["index"],
+            response["tree_size"],
+            bytes.fromhex(response["leaf"]),
+            submission["issuer_sig"],
+            qr,
+            receipt["receipt_code"],
+            backfilled,
+            final_pdf,
+        ),
+    )
+    if response["prev_index"] is not None:
+        connection.execute(
+            "UPDATE issuer.records SET superseded_by = %s WHERE idx = %s AND superseded_by IS NULL",
+            (record_id, response["prev_index"]),
+        )
+        response["supersedes_index"] = response["prev_index"]
+    response.update(
+        {
+            "record_id": str(record_id),
+            "issued_at": issued_at.isoformat(),
+            "backfilled": backfilled,
+            "pdf_url": f"/issuer-api/records/{record_id}/pdf",
+        }
+    )
+
+
+def _attach_private_record(connection, response: dict):
+    row = connection.execute(
+        "SELECT record_id, issued_at, backfilled FROM issuer.records WHERE idx = %s",
+        (response["index"],),
+    ).fetchone()
+    if row is not None:
+        response.update(
+            {
+                "record_id": str(row["record_id"]),
+                "issued_at": row["issued_at"].isoformat(),
+                "backfilled": row["backfilled"],
+                "pdf_url": f"/issuer-api/records/{row['record_id']}/pdf",
+            }
+        )
+
+
 @router.post("/v1/entries")
 async def submit_entry(request: Request):
     try:
@@ -262,23 +310,23 @@ async def submit_entry(request: Request):
                 (leaf,),
             ).fetchone()
             if existing is not None:
-                return JSONResponse(
-                    status_code=200,
-                    content=_submission_response(
-                        connection,
-                        {
-                            "index": existing["idx"],
-                            "logged_at": existing["logged_at"],
-                            "record_type": existing["record_type"],
-                            "issuer_key_id": existing["issuer_key_id"],
-                            "kind": existing["kind"],
-                            "prev_index": existing["prev_index"],
-                            "leaf": bytes(existing["leaf_hash"]),
-                        },
-                        submission,
-                        existing["idx"] + 1,
-                    ),
+                response = _submission_response(
+                    connection,
+                    {
+                        "index": existing["idx"],
+                        "logged_at": existing["logged_at"],
+                        "record_type": existing["record_type"],
+                        "issuer_key_id": existing["issuer_key_id"],
+                        "kind": existing["kind"],
+                        "prev_index": existing["prev_index"],
+                        "leaf": bytes(existing["leaf_hash"]),
+                    },
+                    submission,
+                    existing["idx"] + 1,
                 )
+                if getattr(request.state, "private_record_id", None):
+                    _attach_private_record(connection, response)
+                return JSONResponse(status_code=200, content=response)
 
             head = connection.execute(
                 """
@@ -387,12 +435,15 @@ async def submit_entry(request: Request):
                 submission,
                 tree_size,
             )
+            private_record_id = getattr(request.state, "private_record_id", None)
+            if private_record_id is not None:
+                _store_private_record(connection, submission, response, private_record_id)
         from .witnesses import tick_witness
 
         for configured_witness in settings.keys.get("witnesses", []):
             try:
                 tick_witness(configured_witness["witness_id"])
-            except Exception:
+            except (HTTPException, psycopg.Error, RuntimeError):
                 logger.warning(
                     "Witness tick failed for configured witness %s.",
                     configured_witness["witness_id"],

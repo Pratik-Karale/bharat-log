@@ -47,8 +47,12 @@ their documented dedicated database settings and must never target production.
 - [x] Programmatic entry validation, issuer signature verification, append/checkpoint transaction.
 - [x] Witness cosigning/refusal logic and public status/latest/evidence routes.
 - [x] Key generation, registry initialization, and issuer key revocation scripts.
-- [ ] Direct endpoint/idempotency and witness database integration tests.
-- [ ] Issuer console issue/correction flows, deterministic PDFs, remaining scripts, and frontends.
+- [x] Issuer-side signing, natural-key HMAC linking, issue/correction/revocation API, and atomic private-record/log append.
+- [x] Deterministic PDF body/final rendering, QR receipt panel, and authenticated PDF reads.
+- [x] Issuer Console and Public Monitor static page sources, including browser checkpoint signature and consistency verification.
+- [x] Seed, read-only smoke, and benchmark script implementations with safety gates for writes.
+- [x] Disposable-Postgres issuer lifecycle integration: issue, duplicate rejection, correction/revocation, private PDF storage/download, witness cosigning, and public privacy.
+- [ ] Complete API acceptance and attack cases, performance targets, and manual hosted/mobile UI checks.
 
 ## Local checks
 
@@ -56,3 +60,12 @@ their documented dedicated database settings and must never target production.
 python -m pip install -r requirements-dev.txt
 python -m pytest tests\ -q
 ```
+
+The current suite passes 182 tests when run with the guarded temporary-Postgres
+integration environment, including issuer lifecycle and PDF persistence. It
+also covers PDF determinism, issuer signing helpers, token authentication, and
+static-page routing. The full API acceptance/attack suite, performance targets,
+and manual hosted/mobile UI checks remain outstanding; this status is not P1
+sign-off. See
+[`docs/server/RESULTS.md`](docs/server/RESULTS.md) for verified checks and
+limitations.

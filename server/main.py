@@ -2,15 +2,17 @@
 
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 
 import psycopg
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import db
 from .config import get_settings
+from .console_api import router as console_router
 from .entries import router as entries_router
 from .public_api import router as public_router
 from .record_types import public_record_types
@@ -26,6 +28,8 @@ app = FastAPI(
 app.include_router(public_router)
 app.include_router(entries_router)
 app.include_router(witnesses_router)
+app.include_router(console_router)
+PUBLIC_ROOT = (Path(__file__).resolve().parents[1] / "public").resolve()
 
 
 def _utc_timestamp(value: datetime) -> str:
@@ -35,9 +39,34 @@ def _utc_timestamp(value: datetime) -> str:
 @app.middleware("http")
 async def disable_public_caching(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith("/v1/") or request.url.path == "/healthz":
+    if (
+        request.url.path.startswith("/v1/")
+        or request.url.path.startswith("/issuer-api/")
+        or request.url.path == "/healthz"
+    ):
         response.headers["Cache-Control"] = "no-store"
+    if request.url.path.startswith(("/issuer/", "/monitor/")):
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self'; "
+            "img-src 'self' data: blob:; frame-src 'self' blob:; connect-src 'self'; "
+            "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        )
     return response
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return RedirectResponse("/monitor/")
+
+
+@app.get("/issuer", include_in_schema=False)
+def issuer_home():
+    return RedirectResponse("/issuer/")
+
+
+@app.get("/monitor", include_in_schema=False)
+def monitor_home():
+    return RedirectResponse("/monitor/")
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -188,3 +217,23 @@ def keys():
         "witness_keys": witness_keys,
         "issuer_keys": issuer_keys,
     }
+
+
+@app.get("/{public_path:path}", include_in_schema=False)
+def public_file(public_path: str):
+    if public_path in ("v1", "issuer-api") or public_path.startswith(("v1/", "issuer-api/")):
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "NOT_FOUND", "message": "Route not found.", "details": {}},
+        )
+    relative = Path(public_path)
+    if relative.is_absolute() or ".." in relative.parts:
+        raise HTTPException(status_code=404, detail="Not Found")
+    target = (PUBLIC_ROOT / relative).resolve()
+    if not target.is_relative_to(PUBLIC_ROOT):
+        raise HTTPException(status_code=404, detail="Not Found")
+    if target.is_dir():
+        target = target / "index.html"
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="Not Found")
+    return FileResponse(target)
