@@ -52,7 +52,7 @@ docs/
     └── INTEGRATION.md     3-day gates, ownership, end-to-end checklist on production
 ```
 
-Outside `docs/` right now: `AGENTS.md` (agent entry), `README.md` (project overview), `vercel.json`, `.env.example`, and placeholder `README.md` files in `api/`, `server/`, `scripts/`, `tests/`, `verifier-tests/` that point back here. **No implementation code exists yet** — `api/index.py`, `server/bharatlog/`, `requirements.txt`, `requirements-dev.txt`, the scripts, tests, and everything under `public/` are created by P1/P2/P3 following the specs below.
+P1 server implementation is underway outside `docs/`: the FastAPI entry point, flat `server/` modules, pinned dependency manifests, fixture/discovery/tree tests, and `scripts/gen_keys.py` now exist. Append transactions, write APIs, witnesses, issuer flows, frontends, verifier, and hosting integration remain pending. [`IMPLEMENTATION_README.md`](../IMPLEMENTATION_README.md) tracks progress and safe local setup. The contract and fixtures remain frozen.
 
 ## Canonical source for each fact
 
@@ -89,7 +89,7 @@ When two files seem to disagree, the one listed here is right (and the other fil
 | Folder | Owner | Content |
 |---|---|---|
 | `api/index.py` | P1 | Vercel Python entry point exposing FastAPI `app` |
-| `server/bharatlog/` | P1 | FastAPI package (crypto, store, entries, witnesses, issuer, PDF, QR, routes) |
+| `server/` | P1 | FastAPI modules (crypto, store, entries, witnesses, issuer, PDF, QR, routes) |
 | `public/issuer/`, `public/monitor/` | P1 | static UIs |
 | `public/verify/` | P2 | verifier PWA (`app.js`, `*.mjs` pure modules, `sw.js`, `vendor/`, icons) |
 | `public/shared/` | shared | optional design tokens; no vendored library is committed — each frontend bundles `noble-mldsa.js` itself (`verifier/README.md` §"Vendored libraries") |
@@ -98,9 +98,9 @@ When two files seem to disagree, the one listed here is right (and the other fil
 | `tests/` | P1 | pytest suite from `server/TESTS.md` |
 | `verifier-tests/` | P2 | Node harness `run.mjs` + `RESULTS.md` from `verifier/TESTS.md` |
 
-**Nothing in this table is implemented yet** (the fixture generator `docs/fixtures/v1/generate_fixtures.py` is the only runnable code in the repo). Each folder has a placeholder README describing what its owner must build.
+**P1 is in progress.** The server code and tests listed above are being implemented against this documentation; P2 and P3 remain pending.
 
-## Commands cheat-sheet (for after implementation — these scripts do not exist yet)
+## Commands cheat-sheet
 
 ```
 # tests

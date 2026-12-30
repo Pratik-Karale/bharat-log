@@ -50,7 +50,7 @@ Add the same variables for the `preview` environment if preview deployments shou
 | `rewrites` | `/healthz`, `/v1/*`, `/issuer-api/*` → `/api/index` (the FastAPI `app`). Everything else falls through to static. |
 | `headers` | `nosniff` + referrer policy globally; strict CSP + `X-Frame-Options: DENY` + camera-only `Permissions-Policy` on `/verify/*` (the PWA is written to run under it — no inline scripts/styles). |
 
-`api/index.py` must expose the FastAPI object as `app` (Vercel's Python runtime looks for `app`/`handler`). It adds `server/` to `sys.path` and imports the app from `server/bharatlog/main.py`.
+`api/index.py` must expose the FastAPI object as `app` (Vercel's Python runtime looks for `app`/`handler`). It adds the repository root to `sys.path` and imports the app from `server/main.py`.
 
 `requirements.txt` (repo root) is installed automatically for the function. Keep test-only packages (`pytest`, `httpx`) in `requirements-dev.txt` so the function stays small.
 

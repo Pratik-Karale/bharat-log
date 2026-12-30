@@ -2,7 +2,8 @@
 
 Operator and development scripts. Run from the repo root with `python scripts/<name>.py`.
 
-**Status: none of these scripts exist yet.** This table is the specification P1 implements (`gen_keys.py`, `init_registry.py`, `revoke_key.py` first, since P3 needs them for hosting setup; `seed.py`, `smoke.py`, `bench.py` after the server works).
+**Status:** `gen_keys.py`, `init_registry.py`, and `revoke_key.py` are implemented.
+Remaining scripts are `seed.py`, `smoke.py`, and `bench.py`.
 
 | Script | Owner | What it does | Needs |
 |---|---|---|---|

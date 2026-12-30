@@ -7,7 +7,7 @@ Names and shapes only — **values never go in the repository**. Local values li
 | Variable | Needed by | Where to set | Description |
 |---|---|---|---|
 | `DATABASE_URL` | FastAPI app | Vercel (Production + Preview); local shell for running the server | Supabase **transaction pooler** URL, port 6543, `sslmode=require`. psycopg uses `prepare_threshold=None`. |
-| `DIRECT_URL` | local scripts only (`init_registry.py`, `seed.py`, benchmarks, test helper) | local shell / `.env` only — **not** Vercel | Supabase **session pooler** URL, port 5432. Same password as `DATABASE_URL`. |
+| `DIRECT_URL` | local scripts (`init_registry.py`, `seed.py`, benchmarks, test helper) | local shell / `.env` only — **not** Vercel | Supabase **session pooler** URL, port 5432. Same password as `DATABASE_URL`. `init_registry.py` and `revoke_key.py` prefer this URL and fall back to `DATABASE_URL` if it is omitted. Bulk seed/test operations must use their separate, safe database target. |
 | `KEYS_JSON` | FastAPI app; `init_registry.py`; `gen_keys` consumers | Vercel (Production + Preview); local shell | Single-line JSON with all private keys (shape below). Treat as the crown jewels. |
 | `CONSOLE_TOKEN` | `/issuer-api/*` gate | Vercel; local shell | Shared secret the issuer console sends as `X-Console-Token`. ≥ 24 random hex chars: `openssl rand -hex 24`. |
 | `LOG_ORIGIN` | FastAPI app (checkpoint note bodies) and `/v1/params` | Vercel; local shell | Log identity, `host/path` without scheme: production `bharat-log.vercel.app/log` (use your real host if different). **Never change it after the first checkpoint.** Local dev: `localhost:8000/log`. |

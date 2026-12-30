@@ -5,7 +5,7 @@
 > Incursion 2027 · Track **Glass Wall (GovTech)** · Problem statement **GW-4** — *Bharat Trust Log: A National Transparency Log for Government Records*.
 > This repository is the Round 2 working prototype: spec-first, synthetic data only, no real personal data.
 
-**Status:** contract **v1 frozen** (2026-12-29) · specification, golden fixtures, hosting config and placeholder READMEs are in the repo · **no implementation code yet** · build order: server → verifier → hosting.
+**Status:** contract **v1 frozen** (2026-12-29) · server implementation is underway (crypto/vector foundation, discovery API, and key generation) · build order: server → verifier → hosting. See [`IMPLEMENTATION_README.md`](IMPLEMENTATION_README.md) for implementation progress and safe local setup.
 
 ---
 
@@ -67,19 +67,19 @@ bharat-log/
 │   ├── server/               P1: log API, DB schema, witnesses, PDFs, console & monitor UI
 │   ├── verifier/             P2: PWA UI, verification algorithm, offline sync, tests
 │   └── hosting/              P3: Vercel + Supabase setup, env, runbook, integration
-├── api/index.py              Vercel Python entry point (P1)           ← to build
-├── server/bharatlog/         FastAPI app package (P1)                ← to build
+├── api/index.py              Vercel Python entry point (P1)           ← started
+├── server/                   FastAPI app modules (P1)                ← in progress
 ├── public/                   static output root (served by Vercel)
 │   ├── index.html            landing (P3)                            ← to build
 │   ├── verify/               verifier PWA (P2)                       ← to build
 │   ├── issuer/               issuer console static UI (P1)           ← to build
 │   └── monitor/              public log monitor static UI (P1)       ← to build
-├── scripts/                  key generation, registry init, revoke_key, seed, smoke, bench (P1) ← to build
-├── tests/                    server + attack suite + benchmarks (P1) ← to build
+├── scripts/                  key generation, registry init, revoke_key, seed, smoke, bench (P1) ← started
+├── tests/                    server + attack suite + benchmarks (P1) ← started
 └── verifier-tests/           Node test harness, not deployed (P2)     ← to build
 ```
 
-Only `AGENTS.md`, `README.md`, `vercel.json`, `.env.example`, `docs/`, and the placeholder READMEs exist today. `docs/fixtures/v1/generate_fixtures.py` is the only runnable code.
+The server foundation is being implemented; persistence, the full API, witnesses, issuer flows, frontends, and verifier remain pending. The separate [`IMPLEMENTATION_README.md`](IMPLEMENTATION_README.md) tracks that work.
 
 ## Ownership & build order
 
