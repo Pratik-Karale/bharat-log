@@ -19,8 +19,9 @@ not the private fields of issued records.
 The P1 source now includes issuer workflows, deterministic synthetic PDFs,
 receipt QR generation, an authenticated Issuer Console, and a public Monitor.
 This is implementation progress, **not a claim that P1 is signed off**: no
-disposable Postgres database has been used for end-to-end verification, and
-the attack and benchmark acceptance suites remain incomplete.
+production database was used. A focused issuer lifecycle was verified against
+a temporary local Postgres database; the full attack and benchmark acceptance
+suites remain incomplete.
 
 ## Current implementation
 
@@ -67,9 +68,10 @@ The static pages are under [`../public/issuer/`](../public/issuer/) and
 record schemas, a session-only console token, browser ML-DSA checkpoint
 verification, witness controls, and public entry browsing.
 
-These routes have code, but their database-backed behavior has **not** yet
-been verified end-to-end against Postgres. Do not treat this list as proof
-that the API acceptance checklist is complete.
+These routes have code, and the focused issuer lifecycle integration has
+verified issuing, record reads, PDF persistence, duplicate rejection,
+correction, revocation, and witness cosigning against local Postgres. The full
+API acceptance checklist and attack coverage are still outstanding.
 
 ### Scripts implemented
 
@@ -84,8 +86,9 @@ that the API acceptance checklist is complete.
 
 ## What remains
 
-- Connect and test the schema, append/issuer transaction, reads, witness
-  lifecycle, idempotency, and error cases against a **disposable Postgres database**.
+- Expand the disposable-Postgres integration coverage to include direct
+  endpoint idempotency, witness refusal/evidence lifecycle, and remaining
+  database-backed error cases.
 - Complete API acceptance and attack coverage from
   [`docs/server/TESTS.md`](../docs/server/TESTS.md); record actual results in
   `docs/server/RESULTS.md`.

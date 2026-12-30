@@ -1,10 +1,9 @@
 # Server verification results
 
-These are checks actually run for the current uncommitted work on branch
-`sachin`, based on `4f6606e`. They are not a P1 sign-off. The live database
-was not read or modified. Database integration ran against a temporary local
-Postgres 18 cluster and test-only keys; no production URL or credentials were
-used.
+These checks were run for the implementation pushed to branch `sachin` as
+`910c129`. They are not a P1 sign-off. The live database was not read or
+modified. Database integration ran against a temporary local Postgres 18
+cluster and test-only keys; no production URL or credentials were used.
 
 | Check | Result | Notes |
 |---|---|---|
