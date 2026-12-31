@@ -8,11 +8,6 @@
       "includeFiles": "server/**"
     }
   },
-  "rewrites": [
-    { "source": "/healthz", "destination": "/api/index" },
-    { "source": "/v1/:path*", "destination": "/api/index" },
-    { "source": "/issuer-api/:path*", "destination": "/api/index" }
-  ],
   "headers": [
     {
       "source": "/(.*)",
