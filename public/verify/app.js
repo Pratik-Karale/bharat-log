@@ -138,6 +138,7 @@ function home() {
       : '<strong>Not synced yet</strong>Sync once while online so you can verify offline later.'
   return `<h1>Check a government record</h1><p>${t('intro')}</p>
  ${navigator.onLine ? '' : card(t('offline'), 'info')}
+ ${window.isSecureContext ? '' : card('Opened without HTTPS. Verification and sync work, but offline installation and camera scanning need HTTPS.', 'info')}
  ${card(snapshot + syncButton() + (alerts.length ? '<p class="danger">Sync stopped. <a href="#/witnesses">View alerts</a></p>' : ''), ready && !stale ? '' : 'warn')}
  ${btn('scan', 'scan', 'primary', processing)}${btn('upload', 'upload', '', processing)}
  <input type="file" accept="image/*" id="image" hidden>
@@ -369,7 +370,7 @@ function settings() {
   const { meta, keys, history, alerts } = state
   return `<h1>Settings</h1><label class="choice"><input type="checkbox" id="auto" ${meta.auto_online === false ? '' : 'checked'}>Check online automatically</label>
  <p>Language · English</p>
- <h2>Log identity</h2><code>${escape(meta.origin ?? 'Not synced yet')}</code><p>bharatlog/v1 · App 1.0.1 · Witness threshold ${meta.witness_threshold ?? 1}</p>
+ <h2>Log identity</h2><code>${escape(meta.origin ?? 'Not synced yet')}</code><p>bharatlog/v1 · App 1.0.2 · Witness threshold ${meta.witness_threshold ?? 1}</p>
  <h2>Local data</h2><p>${keys.length} keys · ${state.checkpoints.length} checkpoints · ${history.length} history items · ${alerts.length} alerts</p>
  ${btn('clearHistory', 'Clear verification history')}${btn('clear', 'Clear all local data', 'danger')}
  <h2>Install</h2>${install ? btn('install', 'Install app') : '<p>On iOS, use Share → Add to Home Screen. On Android, use the browser menu → Install app.</p>'}
@@ -381,7 +382,7 @@ function about() {
  <h2>What are witnesses?</h2><p>Witnesses check the log’s history before adding their signatures.</p>
  <h2>What verification does not prove</h2><p>${t('limits')}</p>
  <h2>Who runs this?</h2><p>Bharat Log is a hackathon prototype for synthetic records. The log and both witnesses run in the same deployment.</p>
- <small>Version 1.0.1 · bharatlog/v1</small><a href="#/">Back to Verify</a>`
+ <small>Version 1.0.2 · bharatlog/v1</small><a href="#/">Back to Verify</a>`
 }
 const screens = { '': home, enter, result: resultScreen, settings, about, checkpoints, witnesses }
 function render() {
@@ -415,12 +416,20 @@ function render() {
         main.replaceChildren()
         render()
         $('input:checked').focus()
-      } else if (name === 'issued_at') typed.issued_at = value
+        return
+      }
+      if (name === 'issued_at') typed.issued_at = value
       else typed.fields[name] = value
+      const field = event.target.closest('.field')
+      if (field && event.target.getAttribute('aria-invalid') === 'true') {
+        event.target.setAttribute('aria-invalid', 'false')
+        const error = field.querySelector('.error')
+        if (error) error.textContent = ''
+      }
     }
     form.onsubmit = (event) => {
       event.preventDefault()
-      verify()
+      verify().catch(() => notify('Verification failed. Try again.'))
     }
   }
   if (page === 'settings')
@@ -522,6 +531,7 @@ async function verify(force = false) {
       input.setAttribute('aria-invalid', !!error)
     }
     $('[aria-invalid=true]')?.focus()
+    notify('Check the highlighted fields.')
     return
   }
   const currentReceipt = receipt

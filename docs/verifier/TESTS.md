@@ -2,7 +2,7 @@
 
 Two layers:
 
-1. **`verifier-tests/run.mjs`** — plain Node 20+ script (no framework, no install), imports the *same* `public/verify/verify.mjs`, `sync.mjs`, `schemas.mjs`, `store.mjs` the browser uses, loads `docs/fixtures/v1/fixtures.json` + `TEST-KEYS-ONLY.json`, and runs T01–T40 with an in-memory store and a scripted fake `fetch`. Exit code 0 only if every case passes. Run from the repo root: `node verifier-tests/run.mjs`.
+1. **`verifier-tests/run.mjs`** — plain Node 20+ script (no framework, no install), imports the *same* `public/verify/verify.mjs`, `sync.mjs`, `schemas.mjs`, `store.mjs` the browser uses, loads `docs/fixtures/v1/fixtures.json` + `TEST-KEYS-ONLY.json`, and runs T01–T43 with an in-memory store and a scripted fake `fetch`. Exit code 0 only if every case passes. Run from the repo root: `node verifier-tests/run.mjs`.
 2. **Manual / browser checks** (S-series, P-series) done in Chrome/Android against the local server or the deployed URL. Results go in `verifier-tests/RESULTS.md`.
 
 Test helpers you will need in `run.mjs`: `b64d`, `hex`, `utf8`, `sha256` via `crypto.subtle`; `ml_dsa44.sign(msg, sk)` from the vendored bundle to mint valid-signature forged checkpoints with the fixture keys; `makeReceipt(index, size, path, root, salt, h_doc, prev_leaf, sig, typeCode)` to build QR bytes; a `FakeStore` implementing the `store.mjs` interface in memory; a `fakeFetch(routes)` returning fixture objects or throwing.
@@ -72,6 +72,9 @@ Build fake responses from fixtures. Forged checkpoints are signed with the fixtu
 | T38 | online: cached A valid; server latest = valid B (size 4); proof for index 1 at size 4 tampered → `NOT_IN_LOG` / `PROOF_INVALID`; instead `entry.leaf` different → `NOT_IN_LOG` / `LEAF_MISMATCH`; instead `/v1/proof/1` or `/v1/entry/1` returns 404 → `NOT_IN_LOG` / `ENTRY_MISSING` | as listed (offline rows all passed first) |
 | T39 | online fork: latest checkpoint at size 5 validly signed + cosigned but consistency 3→5 path fails → `FORK_DETECTED` / `CONSISTENCY_FAILED`; latest valid checkpoint at size 2 (rollback) → `FORK_DETECTED` / `LOG_ROLLBACK`; latest checkpoint with valid signatures but `origin` different → `FORK_DETECTED` / `ORIGIN_MISMATCH` | as listed |
 | T40 | online incomplete: fetch throws → stays `VERIFIED`, `online.ran:false`, `online_skipped_reason:"network"`; latest checkpoint without valid witness cosig → stays `VERIFIED`, `online_skipped_reason:"untrusted_checkpoint"`. Lifecycle/backfill mapping from `entry`: `status:"revoked"` + successor → lifecycle revoked; `logged_at` 10 days after `issued_at` (IST) → backfilled true; 1 day after → false; same day → false | as listed |
+| T41 | pure-JS `softcrypto.sha256` vs WebCrypto for lengths 0–1000 (block boundaries) and every fixture commitment preimage | identical digests |
+| T42 | pure-JS `softcrypto.verifyP256` on every fixture issuer signature (valid, flipped bit, wrong message) and 8 random WebCrypto P-256 signatures | valid accepted, tampered rejected |
+| T43 | `crypto.subtle` removed (plain-HTTP simulation, `getRandomValues` kept): offline + online verdict and full `sync` | `VERIFIED`, sync stores 2 checkpoints, no alerts |
 
 ## E. Browser, PWA and security checks (manual, record in RESULTS.md)
 
@@ -105,7 +108,7 @@ The bonus claim — **"verify a proof in a 1-lakh record log in under 2 seconds"
 
 ## Definition of done for P2
 
-- [ ] `node verifier-tests/run.mjs` → T01–T40 pass, exit code 0, no network access.
+- [ ] `node verifier-tests/run.mjs` → T01–T43 pass, exit code 0, no network access.
 - [ ] S01–S13 checked on local + deployed, P01–P05 measured; `verifier-tests/RESULTS.md` filled (commit, date, device, numbers).
 - [ ] Every screen, state and copy block in `UI.md` exists; offline and online paths exercised on a real phone.
 - [ ] `docs/fixtures/v1/` untouched.

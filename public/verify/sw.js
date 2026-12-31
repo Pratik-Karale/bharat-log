@@ -1,10 +1,11 @@
-const CACHE = 'bharatlog-verify-v1.0.1'
+const CACHE = 'bharatlog-verify-v1.0.2'
 const PRECACHE = [
   'index.html',
   'style.css',
   'app.js',
   'scanner.js',
   'verify.mjs',
+  'softcrypto.mjs',
   'sync.mjs',
   'schemas.mjs',
   'strings.mjs',

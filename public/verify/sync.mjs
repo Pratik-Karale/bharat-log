@@ -1,7 +1,6 @@
-import { verifyCheckpoint, verifyConsistency, now, jcs, hex, utf } from './verify.mjs'
+import { verifyCheckpoint, verifyConsistency, now, jcs, hex, utf, sha } from './verify.mjs'
 const material = (k) => k.public_key ?? jcs(k.public_jwk)
-const fingerprint = async (k) =>
-  hex(new Uint8Array(await crypto.subtle.digest('SHA-256', utf(material(k)))))
+const fingerprint = async (k) => hex(await sha(utf(material(k))))
 const titles = {
   FORK: 'Conflicting history',
   KEY_SUBSTITUTION: 'A key with the same id changed',

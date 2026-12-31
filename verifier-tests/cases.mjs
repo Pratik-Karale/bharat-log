@@ -422,6 +422,64 @@ export const cases = [
       assert.equal(result.lifecycle.backfilled, backfilled)
     }
   },
+  async () => {
+    const { sha256 } = await import('../public/verify/softcrypto.mjs')
+    for (const len of [0, 1, 3, 55, 56, 63, 64, 65, 119, 120, 128, 1000]) {
+      const data = crypto.getRandomValues(new Uint8Array(len))
+      const expected = v.hex(new Uint8Array(await crypto.subtle.digest('SHA-256', data)))
+      assert.equal(v.hex(sha256(data)), expected)
+    }
+    for (const item of records)
+      assert.equal(v.hex(sha256(v.utf(item.commitment_preimage))), item.commitment)
+  },
+  async () => {
+    const { verifyP256 } = await import('../public/verify/softcrypto.mjs')
+    for (const item of records) {
+      const key = keys.find((k) => k.key_id === item.issuer_key_id)
+      assert(verifyP256(key.public_jwk, v.decode(item.issuer_sig), v.bytes(item.commitment)))
+      assert(!verifyP256(key.public_jwk, v.decode(flip(item.issuer_sig)), v.bytes(item.commitment)))
+      assert(!verifyP256(key.public_jwk, v.decode(item.issuer_sig), v.bytes(item.h_doc)))
+    }
+    for (let i = 0; i < 8; i++) {
+      const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+        'sign',
+        'verify',
+      ])
+      const jwk = await crypto.subtle.exportKey('jwk', pair.publicKey)
+      const msg = crypto.getRandomValues(new Uint8Array(1 + i * 13))
+      const sig = new Uint8Array(
+        await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pair.privateKey, msg),
+      )
+      assert(verifyP256(jwk, sig, msg))
+      sig[(i * 2) % 64] ^= 0x40
+      assert(!verifyP256(jwk, sig, msg))
+    }
+  },
+  async () => {
+    // Plain-HTTP origins have crypto.getRandomValues but no crypto.subtle.
+    const real = globalThis.crypto
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto')
+    Object.defineProperty(globalThis, 'crypto', {
+      configurable: true,
+      value: { getRandomValues: real.getRandomValues.bind(real) },
+    })
+    try {
+      assert.equal(globalThis.crypto.subtle, undefined)
+      await verdict(offline(), 'VERIFIED', 'OK')
+      await verdict(
+        online({ '/v1/entry/3': { ...entry(3), status: 'revoked' } }),
+        'VERIFIED',
+      )
+      const saved = store()
+      const result = await sync(fake(), saved)
+      assert(result.ok)
+      assert.equal(result.keys, keys.length)
+      assert.equal(saved.state.checkpoints.length, 2)
+      assert.equal(saved.state.alerts.length, 0)
+    } finally {
+      Object.defineProperty(globalThis, 'crypto', descriptor)
+    }
+  },
 ]
 export async function benchmark() {
   const data = new Uint8Array(747)

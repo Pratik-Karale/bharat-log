@@ -20,7 +20,7 @@ The citizen's side. A static **offline-first Progressive Web App**: scan the QR 
 | Area | Choice |
 |---|---|
 | UI | Vanilla HTML + CSS + ES modules. **No build step, no framework, no runtime npm dependencies, no CDN.** |
-| Crypto | WebCrypto (`crypto.subtle`): SHA-256, ECDSA P-256 verify (raw `r‖s`), CSPRNG. ML-DSA-44 verify: vendored `@noble/post-quantum` 0.8.1 bundle (see below). |
+| Crypto | WebCrypto (`crypto.subtle`) when available (secure contexts): SHA-256, ECDSA P-256 verify (raw `r‖s`), CSPRNG. Pure-JS fallback in `softcrypto.mjs` for plain-HTTP origins where `crypto.subtle` is undefined: SHA-256 everywhere, plus ECDSA P-256 verify in the verifier. ML-DSA-44 verify: vendored `@noble/post-quantum` 0.8.1 bundle (see below). |
 | QR decode | Camera frames via `getUserMedia` + vendored `jsQR` (single file); image upload via the same decoder. JW QR scanning is not used. |
 | Storage | IndexedDB `bharatlog-verify` (keys, checkpoints, history summaries, alerts, meta). **Never** typed fields, receipts or evidence. |
 | Offline | Service worker precaches the app shell; all verification logic and data live in the app. |
@@ -62,6 +62,7 @@ public/verify/
   app.js                     DOM, router (hash routes), rendering
   scanner.js                 camera + image upload + jsQR wrapper (DOM)
   verify.mjs                 PURE: parseReceipt, computeCommitment, foldPath, verifyIssuerSig, verifyCheckpoint, verifyConsistency, decideVerdict — no DOM
+  softcrypto.mjs             PURE: pure-JS SHA-256 + ES256 (P-256) verify fallback when crypto.subtle is missing (plain HTTP)
   sync.mjs                   PURE-ish sync algorithm; takes a fetch function + store so tests can drive it
   store.mjs                  IndexedDB wrapper (keys, checkpoints, history, alerts, meta)
   schemas.mjs                the six record types copied from CONTRACT §2 (static, bundled for offline)
@@ -72,11 +73,11 @@ public/verify/
   vendor/README.md           sources, versions, licences
 verifier-tests/
   run.mjs                    Node 20+ runner: imports ../public/verify/verify.mjs, sync.mjs, schemas.mjs and ../docs/fixtures/v1/fixtures.json
-  cases.mjs                  case definitions (T01–T40)
+  cases.mjs                  case definitions (T01–T43)
   RESULTS.md                 test + benchmark numbers (P2 fills in)
 ```
 
-**Why `.mjs`:** pure modules must run unchanged in the browser and in `node verifier-tests/run.mjs`. Node treats `.mjs` as ESM always; Vercel serves `.mjs` as JavaScript, and browsers don't care about the extension. DOM-only files stay `.js`. `verify.mjs` uses only `globalThis.crypto.subtle`, `TextEncoder`, `Uint8Array` and `import { ml_dsa44 } from "./vendor/noble-mldsa.js"` (the bundle is a single self-contained ESM file with no bare imports, so it loads in both Node and browsers).
+**Why `.mjs`:** pure modules must run unchanged in the browser and in `node verifier-tests/run.mjs`. Node treats `.mjs` as ESM always; Vercel serves `.mjs` as JavaScript, and browsers don't care about the extension. DOM-only files stay `.js`. `verify.mjs` uses only `globalThis.crypto?.subtle` (falling back to pure-JS `softcrypto.mjs` when absent), `TextEncoder`, `Uint8Array` and `import { ml_dsa44 } from "./vendor/noble-mldsa.js"` (the bundle is a single self-contained ESM file with no bare imports, so it loads in both Node and browsers).
 
 ### Local development and manual testing
 

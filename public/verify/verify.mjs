@@ -1,4 +1,5 @@
 import { ml_dsa44 } from './vendor/noble-mldsa.js'
+import { sha256 as softSha256, verifyP256 } from './softcrypto.mjs'
 import { schemas } from './schemas.mjs'
 export const utf = (x) => new TextEncoder().encode(x)
 export const hex = (x) => Array.from(x, (b) => b.toString(16).padStart(2, '0')).join('')
@@ -7,7 +8,11 @@ export const b64 = (x) => btoa(String.fromCharCode(...x))
 export const decode = (x) => Uint8Array.from(atob(x), (c) => c.charCodeAt(0))
 export const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z')
 export const jcs = (obj) => JSON.stringify(obj, Object.keys(obj).sort())
-const sha = async (x) => new Uint8Array(await crypto.subtle.digest('SHA-256', x))
+// WebCrypto is missing on plain-HTTP origins; fall back to pure JS there.
+export const sha = async (x) => {
+  const subtle = globalThis.crypto?.subtle
+  return subtle ? new Uint8Array(await subtle.digest('SHA-256', x)) : softSha256(x)
+}
 const node = async (a, b) => hex(await sha(new Uint8Array([1, ...bytes(a), ...bytes(b)])))
 const hash = (x) => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x)
 export function parseReceipt(data) {
@@ -170,14 +175,16 @@ export async function verifyConsistency(first, second, path, root1, root2) {
 }
 export async function verifyIssuerSig(key, signature, commitment) {
   try {
-    const publicKey = await crypto.subtle.importKey(
+    const subtle = globalThis.crypto?.subtle
+    if (!subtle) return verifyP256(key.public_jwk, decode(signature), bytes(commitment))
+    const publicKey = await subtle.importKey(
       'jwk',
       key.public_jwk,
       { name: 'ECDSA', namedCurve: 'P-256' },
       false,
       ['verify'],
     )
-    return await crypto.subtle.verify(
+    return await subtle.verify(
       { name: 'ECDSA', hash: 'SHA-256' },
       publicKey,
       decode(signature),
@@ -278,7 +285,7 @@ export async function decideVerdict(receipt, typed, { keys, checkpoints, meta })
     evidence_version: 1,
     contract: 'bharatlog/v1',
     generated_at: now(),
-    app: { name: 'Bharat Log Verifier', version: '1.0.1' },
+    app: { name: 'Bharat Log Verifier', version: '1.0.2' },
     mode: 'offline',
     inputs,
     receipt: {
