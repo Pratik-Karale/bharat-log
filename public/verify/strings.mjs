@@ -29,7 +29,7 @@ export const strings = {
   limits:
     'Verification cannot establish that the contents are true, that the record is legally valid, or that the department logged every record it issued.',
   pdf: 'Upload record PDF',
-  pdfPrivacy: 'The PDF is read on this device and never uploaded.',
+  pdfPrivacy: 'Searchable PDFs and clear, upright scans are read on this device. Review the filled values before verifying.',
   scan: 'Scan QR code',
   upload: 'Upload QR image',
   sync: 'Sync now',

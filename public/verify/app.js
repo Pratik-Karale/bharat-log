@@ -4,7 +4,7 @@ import { openStore } from './store.mjs'
 import { sync } from './sync.mjs'
 import { validateTyped, decideVerdict, runOnlineChecks, verifyCheckpoint, now } from './verify.mjs'
 import { scan, upload, stop, decodeQr } from './scanner.js'
-import { readRecordPdf } from './pdf.mjs'
+import { readUploadedPdf } from './ocr.mjs'
 const $ = (selector) => document.querySelector(selector)
 const main = $('main'),
   sheet = $('#sheet'),
@@ -373,7 +373,7 @@ function settings() {
   const { meta, keys, history, alerts } = state
   return `<h1>Settings</h1><label class="choice"><input type="checkbox" id="auto" ${meta.auto_online === false ? '' : 'checked'}>Check online automatically</label>
  <p>Language · English</p>
- <h2>Log identity</h2><code>${escape(meta.origin ?? 'Not synced yet')}</code><p>bharatlog/v1 · App 1.0.3 · Witness threshold ${meta.witness_threshold ?? 1}</p>
+ <h2>Log identity</h2><code>${escape(meta.origin ?? 'Not synced yet')}</code><p>bharatlog/v1 · App 1.0.4 · Witness threshold ${meta.witness_threshold ?? 1}</p>
  <h2>Local data</h2><p>${keys.length} keys · ${state.checkpoints.length} checkpoints · ${history.length} history items · ${alerts.length} alerts</p>
  ${btn('clearHistory', 'Clear verification history')}${btn('clear', 'Clear all local data', 'danger')}
  <h2>Install</h2>${install ? btn('install', 'Install app') : '<p>On iOS, use Share → Add to Home Screen. On Android, use the browser menu → Install app.</p>'}
@@ -385,7 +385,7 @@ function about() {
  <h2>What are witnesses?</h2><p>Witnesses check the log’s history before adding their signatures.</p>
  <h2>What verification does not prove</h2><p>${t('limits')}</p>
  <h2>Who runs this?</h2><p>Bharat Log is a hackathon prototype for synthetic records. The log and both witnesses run in the same deployment.</p>
- <small>Version 1.0.3 · bharatlog/v1</small><a href="#/">Back to Verify</a>`
+ <small>Version 1.0.4 · bharatlog/v1</small><a href="#/">Back to Verify</a>`
 }
 const screens = { '': home, enter, result: resultScreen, settings, about, checkpoints, witnesses }
 function render() {
@@ -466,7 +466,7 @@ function render() {
       try {
         // The PDF stays in this tab: bytes are parsed and its QR image is
         // decoded locally, then the form is filled for the user to verify.
-        const parsed = readRecordPdf(new Uint8Array(await file.arrayBuffer()), decodeQr)
+        const parsed = await readUploadedPdf(new Uint8Array(await file.arrayBuffer()), decodeQr)
         if (route() !== '') return
         if (!parsed.receipt) {
           notify(t('invalidPdf'))

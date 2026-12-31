@@ -199,10 +199,11 @@ function asciiHexDecode(data) {
   return out
 }
 
-function decodeStream(bytes, obj) {
+function decodeStream(bytes, obj, jpeg = false) {
   if (obj.streamStart == null) return new Uint8Array(0)
   let data = bytes.subarray(obj.streamStart, obj.streamStart + obj.length)
   for (const filter of obj.filters) {
+    if (jpeg && filter === 'DCTDecode') return data
     if (filter === 'FlateDecode' || filter === 'Fl') data = unzlibSync(data)
     else if (filter === 'ASCII85Decode' || filter === 'A85') data = ascii85Decode(data)
     else if (filter === 'ASCIIHexDecode' || filter === 'AHx') data = asciiHexDecode(data)
@@ -526,7 +527,7 @@ function imageToRgba(bytes, obj, objects) {
 
 // --- Public API -----------------------------------------------------------
 
-export function readRecordPdf(bytes, qrDecoder) {
+export function readRecordPdf(bytes, qrDecoder, scannedPage) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 8 || latin1(bytes.subarray(0, 5)) !== '%PDF-')
     throw Error('Not a PDF file')
   const text = latin1(bytes)
@@ -550,6 +551,14 @@ export function readRecordPdf(bytes, qrDecoder) {
   if (qrDecoder) {
     for (const obj of objects.values()) {
       if (!obj.isImage) continue
+      if (scannedPage && !block && obj.width >= 700 && obj.height >= 900 &&
+          obj.width * obj.height <= 22000000 && obj.width * obj.height > (scannedPage.pixels ?? 0)) {
+        scannedPage.pixels = obj.width * obj.height
+        scannedPage.load = () => obj.filters.includes('DCTDecode')
+          ? { jpeg: decodeStream(bytes, obj, true) }
+          : { data: imageToRgba(bytes, obj, objects), width: obj.width, height: obj.height }
+        continue
+      }
       try {
         const rgba = imageToRgba(bytes, obj, objects)
         if (!rgba) continue

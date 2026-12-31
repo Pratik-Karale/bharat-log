@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import * as v from '../public/verify/verify.mjs'
 import { sync } from '../public/verify/sync.mjs'
 import { readRecordPdf } from '../public/verify/pdf.mjs'
+import { readUploadedPdf } from '../public/verify/ocr.mjs'
 import { ml_dsa44 } from '../public/verify/vendor/noble-mldsa.js'
 const require = createRequire(import.meta.url)
 const jsQR = require('../public/verify/vendor/jsQR.js')
@@ -539,6 +540,29 @@ export const cases = [
         assert.match(String(error.message), /PDF|filter|stream|offset|invalid/i)
       }
     }
+  },
+  async () => {
+    // Image-only grayscale scan of the signed land fixture, rendered at 216 dpi.
+    const bytes = new Uint8Array(readFileSync(new URL('land-r1-scan.pdf', pdfDir)))
+    assert.equal(readRecordPdf(bytes, qrFromPixels).block, null)
+    const out = await readUploadedPdf(bytes, qrFromPixels)
+    assert.deepEqual(out.typed, pdfManifest.find(item => item.file === 'land-r1.pdf').expected)
+    assert.deepEqual(out.missing, [])
+    await verdict(pdfVerdict(out), 'VERIFIED', 'OK')
+  },
+  async () => {
+    const bytes = new Uint8Array(readFileSync(new URL('land-r1-scan.pdf', pdfDir)))
+    const out = await readUploadedPdf(bytes, qrFromPixels, image => {
+      // Obscure just the holder name in the Verification Block.
+      const { data, width, height } = image
+      for (let y = height - 209 * 3; y < height - 198 * 3; y++) {
+        data.fill(255, (y * width + 125 * 3) * 4, (y * width + 370 * 3) * 4)
+      }
+      return image
+    })
+    assert.deepEqual(out.missing, ['Holder name'])
+    assert.equal(out.typed.fields.holder_name, undefined)
+    assert.equal(out.typed.fields.area_hectare, '0.40')
   },
 ]
 export async function benchmark() {
