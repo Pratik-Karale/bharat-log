@@ -11,8 +11,9 @@ One Vercel project + one Supabase project. No servers to manage, no containers, 
    static files ────┤  public/            Vercel CDN (global)       │
    /, /verify/*,    │  index.html, verify/, monitor/, issuer/      │
    /monitor/*,      │                                              │
-   /issuer/*        │  /healthz, /v1/*, /issuer-api/*              │
-                    │        │ (vercel.json rewrites)               │
+   /issuer/*        │  /healthz, /v1/*, /issuer-api/*, /           │
+                    │        │ (FastAPI framework routing,          │
+                    │        │  original path preserved)            │
                     │        ▼                                     │
                     │  api/index.py → FastAPI (Python 3.12 fn)     │
                     │  region bom1 (Mumbai) · maxDuration 30 s     │
@@ -27,9 +28,9 @@ One Vercel project + one Supabase project. No servers to manage, no containers, 
 
 | Request | Served by | Notes |
 |---|---|---|
-| `GET /`, `/verify/*`, `/monitor/*`, `/issuer/*`, `/shared/*` | Vercel static (CDN) from `public/` | `outputDirectory: "public"` in `vercel.json`; nothing outside `public/` is web-served |
-| `GET /healthz`, `/v1/*`, `POST /v1/*`, `/issuer-api/*` | FastAPI function `api/index.py` | three rewrites in `vercel.json`; FastAPI sees the original path |
-| anything else | static 404 / function 404 | unknown `/v1/...` hits FastAPI → `404 NOT_FOUND` JSON |
+| `GET /verify/*`, `/monitor/*`, `/issuer/*`, `/shared/*`, `/favicon.ico` | Vercel static (CDN) from `public/` | `outputDirectory: "public"` in `vercel.json`; nothing outside `public/` is web-served. Static files take precedence over the function catch-all. |
+| `GET /healthz`, `/v1/*`, `POST /v1/*`, `POST /v1/entries`, `/issuer-api/*`, `/` | FastAPI function `api/index.py` | Vercel auto-detects the **FastAPI** framework preset and forwards all non-static paths to `api/index.py` with the **original path**. `vercel.json` intentionally has **no `rewrites`**: the framework builder routes internal rewrites by destination path, so rewrites to `/api/index` made every API route 404. |
+| anything else | FastAPI 404 | unknown `/v1/...` → `{"error":{"code":"NOT_FOUND",...}}` JSON; `/` → `307` to `/monitor/` |
 
 The browser always calls **the same origin**. There is no CORS configuration and no API base URL to configure in the frontends. `LOG_ORIGIN` (`bharat-log.vercel.app/log`) is a *log identity string*, not a URL that is fetched.
 

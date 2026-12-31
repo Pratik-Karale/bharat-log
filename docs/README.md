@@ -52,7 +52,7 @@ docs/
     └── INTEGRATION.md     3-day gates, ownership, end-to-end checklist on production
 ```
 
-P1 server implementation is underway outside `docs/`: the FastAPI entry point, flat `server/` modules, pinned dependency manifests, fixture/discovery/tree tests, and `scripts/gen_keys.py` now exist. Append transactions, write APIs, witnesses, issuer flows, frontends, verifier, and hosting integration remain pending. [`IMPLEMENTATION_README.md`](../IMPLEMENTATION_README.md) tracks progress and safe local setup. The contract and fixtures remain frozen.
+Implementation is complete for the Round 2 prototype (2026-12-31) and deployed at <https://bharat-log.vercel.app> (Vercel + Supabase Postgres): server, witnesses, issuer console, public monitor, verifier PWA and hosting are all in place. [`IMPLEMENTATION_README.md`](../IMPLEMENTATION_README.md) tracks status and safe local setup, [`docs/hosting/VERCEL.md`](hosting/VERCEL.md) the deployment, and [`verifier-tests/RESULTS.md`](../verifier-tests/RESULTS.md) the verifier checks. The contract and fixtures remain frozen.
 
 ## Canonical source for each fact
 
@@ -93,12 +93,11 @@ When two files seem to disagree, the one listed here is right (and the other fil
 | `public/issuer/`, `public/monitor/` | P1 | static UIs |
 | `public/verify/` | P2 | verifier PWA (`app.js`, `*.mjs` pure modules, `sw.js`, `vendor/`, icons) |
 | `public/shared/` | shared | optional design tokens; no vendored library is committed — each frontend bundles `noble-mldsa.js` itself (`verifier/README.md` §"Vendored libraries") |
-| `public/index.html` | P3 | landing page |
 | `scripts/` | P1 writes, P3 runs | `gen_keys.py`, `init_registry.py`, `revoke_key.py`, `seed.py`, `smoke.py`, `bench.py` — specs in `scripts/README.md` |
 | `tests/` | P1 | pytest suite from `server/TESTS.md` |
 | `verifier-tests/` | P2 | Node harness `run.mjs` + `RESULTS.md` from `verifier/TESTS.md` |
 
-**P1 is in progress.** The server code and tests listed above are being implemented against this documentation; P2 and P3 remain pending.
+**P1, P2 and P3 are implemented and deployed** at <https://bharat-log.vercel.app>.
 
 ## Commands cheat-sheet
 

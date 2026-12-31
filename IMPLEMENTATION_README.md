@@ -52,20 +52,27 @@ their documented dedicated database settings and must never target production.
 - [x] Issuer Console and Public Monitor static page sources, including browser checkpoint signature and consistency verification.
 - [x] Seed, read-only smoke, and benchmark script implementations with safety gates for writes.
 - [x] Disposable-Postgres issuer lifecycle integration: issue, duplicate rejection, correction/revocation, private PDF storage/download, witness cosigning, and public privacy.
-- [ ] Complete API acceptance and attack cases, performance targets, and manual hosted/mobile UI checks.
+- [x] Verifier PWA: QR scan/upload, typed Verification Block, pure-JS crypto fallback for plain-HTTP origins, offline checkpoint cache + sync, verdicts, evidence export, on-device PDF upload that prefills the form from a printed record PDF (no upload), service worker 1.0.3 (`public/verify/`, `verifier-tests/`).
+- [x] Vercel production deployment with Supabase Postgres: `/healthz`, `/v1/*`, `/issuer-api/*` and the three static sites live at <https://bharat-log.vercel.app> (FastAPI framework preset, no `rewrites`; see [`docs/hosting/VERCEL.md`](docs/hosting/VERCEL.md)).
+- [ ] Complete API acceptance and attack cases against a disposable Postgres, performance targets at 1 lakh entries, and physical-phone camera/PWA-install checks.
 
 ## Local checks
 
-```powershell
+```bash
 python -m pip install -r requirements-dev.txt
-python -m pytest tests\ -q
+python -m pytest tests -q                      # 181 passed, 1 skipped (needs TEST_DATABASE_URL)
+node verifier-tests/run.mjs                    # 46/46 cases
+.venv/bin/python scripts/smoke.py --base http://localhost:8000
+uvicorn server.main:app --host 0.0.0.0 --port 8000
 ```
 
-The current suite passes 182 tests when run with the guarded temporary-Postgres
-integration environment, including issuer lifecycle and PDF persistence. It
-also covers PDF determinism, issuer signing helpers, token authentication, and
-static-page routing. The full API acceptance/attack suite, performance targets,
-and manual hosted/mobile UI checks remain outstanding; this status is not P1
-sign-off. See
-[`docs/server/RESULTS.md`](docs/server/RESULTS.md) for verified checks and
+The pytest suite passes 181 tests with 1 skipped unless a disposable
+`TEST_DATABASE_URL` is configured; with the guarded temporary-Postgres
+environment it passes 182 (includes issuer lifecycle and PDF persistence). The
+Node harness passes all 46 verifier cases including the PDF-reader fixtures
+(T44–T46). The read-only smoke script passes 4 checks against both localhost and
+<https://bharat-log.vercel.app>. Physical-phone camera scanning, PWA install and
+the full 1-lakh benchmark remain outstanding. See
+[`docs/server/RESULTS.md`](docs/server/RESULTS.md) and
+[`verifier-tests/RESULTS.md`](verifier-tests/RESULTS.md) for verified checks and
 limitations.

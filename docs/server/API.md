@@ -5,7 +5,7 @@ Normative shapes for everything the FastAPI function serves. Types and hashes ar
 - All bodies are JSON UTF-8. Errors use `{"error": {"code": "...", "message": "...", "details": {...}}}` with the listed HTTP status.
 - `GET` endpoints are public and cache-busting friendly: `Cache-Control: no-store`.
 - `/issuer-api/*` requires header `X-Console-Token: <CONSOLE_TOKEN>` (constant-time compare). Missing/wrong → `401 CONSOLE_TOKEN_INVALID`.
-- Paths below are matched by `vercel.json` rewrites to `api/index.py`; FastAPI sees the original path.
+- On Vercel, every non-static path is forwarded to `api/index.py` by the FastAPI framework preset with the original path (there are no `rewrites` in `vercel.json` — see [`docs/hosting/VERCEL.md`](../hosting/VERCEL.md)). Locally, FastAPI serves the same paths directly.
 - Unknown witness id / record id / index → `404` with the code named under each endpoint.
 
 ---
