@@ -116,6 +116,13 @@ python -m pip install -r requirements-dev.txt
 python -m pytest tests -q
 ```
 
+`requirements-dev.txt` includes Uvicorn for local serving. Run the app from the
+repository root (not from `server\`) so `api.index:app` can be imported:
+
+```powershell
+python -m uvicorn api.index:app --reload --port 8000
+```
+
 The current 182 pytest cases pass with the guarded temporary-Postgres
 integration environment. They cover contract vectors, pure Merkle algorithms,
 input validation, PDF determinism for all six types, issuer-token and signing
@@ -125,13 +132,6 @@ witness cosigning). Browser ML-DSA/consistency checks were additionally run
 against fixture signatures and roots; the complete spec acceptance/attack
 suite and full browser interaction tests remain outstanding. See
 [`docs/server/RESULTS.md`](../docs/server/RESULTS.md).
-
-To run the ASGI app locally, install Uvicorn if it is not already available,
-then run:
-
-```powershell
-python -m uvicorn api.index:app --reload --port 8000
-```
 
 The root `.env` is Git-ignored and loaded locally. Never paste or commit
 `DATABASE_URL`, `DIRECT_URL`, `KEYS_JSON`, or `CONSOLE_TOKEN`. Use the Supabase

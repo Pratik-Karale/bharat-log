@@ -21,6 +21,41 @@ pytest tests/ -q -m benchmark -s       # benchmarks (needs 1-lakh seed, see §5)
 
 Mark slow/benchmark tests with `@pytest.mark.benchmark`.
 
+### PowerShell setup (Windows)
+
+Use a throwaway Postgres database named `bharatlog_test`; the integration
+fixture drops and recreates the `log`, `issuer`, and `witness` schemas. Never
+use a production or shared database. Start Postgres in a separate terminal,
+for example:
+
+```powershell
+docker run --name bharatlog-pg-test --rm -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=bharatlog_test -p 5432:5432 postgres:16
+```
+
+In the repository root, configure the disposable target and fresh test keys.
+The confirmation variable is a safety guard, not a substitute for checking
+the database name:
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:5432/bharatlog_test"
+$env:DATABASE_URL = $env:TEST_DATABASE_URL
+$env:DIRECT_URL = $env:TEST_DATABASE_URL
+$env:BHARATLOG_TEST_DB_CONFIRM = "bharatlog_test"
+$env:KEYS_JSON = (python scripts\gen_keys.py)
+$env:CONSOLE_TOKEN = "integration-test-token"
+$env:LOG_ORIGIN = "test.bharat-log.local/log"
+python -m pytest tests\ -q
+```
+
+The test command resets the disposable schemas. For an interactive local UI
+check, run it first, then start `python -m uvicorn api.index:app --reload --port 8000`
+in the same configured PowerShell session and open
+`http://localhost:8000/issuer/` and `http://localhost:8000/monitor/`. Use only
+synthetic samples. The issuer Console token is `integration-test-token`.
+Complete the manual checklist in §6 at both desktop width and 360 px mobile
+width. Stop Uvicorn and the disposable database when finished; never point
+these commands at a live project.
+
 ## 2. Vector tests (`tests/test_vectors.py`) — must match `docs/fixtures/v1/fixtures.json`
 
 | id | check |

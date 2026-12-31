@@ -4,9 +4,10 @@ Two static pages served from `public/issuer/` and `public/monitor/`. Vanilla HTM
 
 Shared visual rules:
 
-- Fonts: system UI stack (`system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`); hashes, keys, index numbers and the note body in `ui-monospace, "SFMono-Regular", Consolas, monospace`.
-- Colours (tokens in `public/shared/tokens.css`, used by both pages): ink `#0f172a`, muted `#64748b`, line `#e2e8f0`, surface `#ffffff`, page `#f8fafc`, brand indigo `#3730a3`; status: green `#15803d` / amber `#b45309` / red `#b91c1c` (always with text + icon, never colour alone).
-- Every page is usable at 360 px wide (single column) and at 1280 px (max-width 1120 px, centred). No horizontal scroll; long hashes wrap or truncate with a copy button.
+- Both pages use page `#FAFAF7`, surface `#FFFFFF`, border `#E4E2DB`, text `#16181D`, secondary `#5F6672`, accent `#0F5C4C`, success `#1B7F4B`, warning `#8A5A00`, and error `#B42318`.
+- Prefer locally installed IBM Plex Sans for text and IBM Plex Mono for hashes, keys, sizes and timestamps, with system fallbacks. Keep fonts local; do not load Google Fonts or other external resources because these pages make same-origin requests only.
+- Use 13, 14, 16, 20 and 28 px type sizes, an 8 px spacing scale, 8 px corners, thin borders and minimal decoration.
+- Every page is usable at 360 px wide (single column) and at 1280 px (max-width 1100 px, centred). No horizontal scroll; long hashes wrap or truncate with a copy button.
 - **No secrets in URLs, no tokens in `localStorage`.** No analytics, no external requests.
 - Hash display: first 8 + `…` + last 8 chars, full value on hover (`title`) and copy button. Index shown as `#1041`.
 - Status pill = coloured dot + word. Loading = skeleton rows (not spinners only). Errors = inline banner with a **Retry** button and the API's `error.message`.
@@ -112,13 +113,13 @@ Table (desktop) / stacked cards (mobile ≤ 720 px):
 | Status | pill: current (green) / superseded (amber) / revoked (red); plus chip `Correction` / `Revocation` if `kind !== "issue"` |
 | — | **PDF** icon-button (blob flow above) |
 
-- Empty state: "No records yet. Issue the first one from the Issue tab." (or "No records match these filters." when filtered).
+- Empty state: "No records yet. Issue the first one from the Issue tab." (or "No records match these filters." when filtered). Do not show the records table header when there are no rows. Show loading feedback before the first result; on failure, provide a plain message and Retry, retaining the last successful results.
 - Clicking a row (not the PDF button) opens the **Detail drawer** (right-side sheet 420 px on desktop, full-screen sheet on mobile; closes with ×, Esc or backdrop): summary header with status pill; Fields table (labels from `/v1/params`, values monospace); **Chain** timeline oldest → newest: each version shows `#index`, kind, issued date, logged date-time, status pill, leaf (short + copy), and is clickable to switch the drawer to that record; Receipt code + QR payload size; Leaf / prev leaf; buttons **Open PDF**, **Download PDF**, and (if current) **Issue correction** / **Revoke record**. Data from `GET /issuer-api/records/{record_id}`.
 - If a correction/revocation was just made, refresh the list and keep the new record at the top.
 
 ## 1.7 Keys tab
 
-Read-only reference, from `GET /v1/keys`: table of issuer keys (key id, record type title, display name, alg `ES256`, status pill, not before, revoked at) then log and witness keys (ML-DSA-44). One line of explanation: "These public keys are what the verifier trusts. Private keys live only in the server environment (`KEYS_JSON`)." No controls.
+Read-only reference, from `GET /v1/keys`: tables with column headings for issuer keys (key id, record type title, display name, alg `ES256`, status pill, not before, revoked at) then log and witness keys (ML-DSA-44). A group with no keys shows a clear empty state instead of a table header. One line of explanation: "These public keys are what the verifier trusts. Private keys live only in the server environment (`KEYS_JSON`)." No controls.
 
 ---
 
@@ -128,18 +129,19 @@ Audience: anyone. No token. It shows the log's head, both witnesses, and lets a 
 
 Files: `public/monitor/index.html`, `style.css`, `app.js` (+ `verify.js` for browser-side check functions, `api.js`).
 
-Header: **Bharat Log** · `Public Monitor`; right: origin (from `/v1/params`), server time (from last `/v1/status.server_time`, ticking label "as of HH:MM:SS UTC"), auto-refresh toggle (on by default, 10 s) + **Refresh now**. Deep links: `/monitor/?index=1`, `/monitor/?view=entry-1`.
+Header: **Bharat Log** · `Public Monitor`; right: origin (from `/v1/params`), server time (from last `/v1/status.server_time`), auto-refresh toggle (on by default, 10 s) + **Refresh now**. Deep links: `/monitor/?index=1`, `/monitor/?view=entry-1`. Display order: status summary, alerts, witnesses, entries, consistency check, key registry and help.
 
-Boot sequence: `GET /v1/params`, `GET /v1/keys`, `GET /v1/status` in parallel; then `GET /v1/checkpoint` (latest, full) and `GET /v1/entries?limit=20`. Poll `/v1/status` (and, when `tree_size` changed, checkpoint + entries page 1) every 10 s while auto-refresh is on. On fetch failure: keep last data, show amber strip "Connection lost — showing data from HH:MM:SS UTC", retry with backoff (max 30 s).
+Boot sequence: `GET /v1/params`, `GET /v1/keys`, `GET /v1/status` in parallel; then `GET /v1/checkpoint` (latest, full), `GET /v1/entries?limit=20`, and `GET /v1/checkpoints?since_size=S&limit=200`. Poll `/v1/status` (and, when `tree_size` changed, checkpoint + entries page 1) every 10 s while auto-refresh is on. On fetch failure: keep last data, show an amber stale-data message with Retry, and retry with backoff (max 30 s).
 
 ## 2.1 Alert banner (only when `status.alerts.length > 0`)
 
 Red banner at the very top, above the head card: **"Witness refusal recorded"** + count; first alert text (`message`), witness id, detected time (UTC) and a **View evidence** button scrolling to §2.3. Multiple alerts: list up to 3, "+N more". Never hide this behind a tab.
 
-## 2.2 Head card
+## 2.2 Status summary
 
-- Large: **Tree size** `1,042` · **Root hash** (full-wrap monospace + copy).
-- **Log signature** row: `log_key_id`, `log_signed_at` (UTC), chip: green **Signature valid** or red **Signature invalid** — computed in the browser: `ml_dsa44.verify(base64(log_sig), utf8(note_body), base64(log_public_key))` plus `note_body` must equal `<origin>\n<tree_size>\n<b64(root)>\n`. Show "Checking…" until done.
+- Four measured facts from the API / browser verification: log size, root hash, last checkpoint time and count of valid witness signatures. Never use placeholder or inferred values as data.
+- Root hash is shortened in the middle; **Copy** copies the full hash.
+- **Log signature** row: `log_key_id`, chip: green **Signature valid** or red **Signature invalid** — computed in the browser: `ml_dsa44.verify(base64(log_sig), utf8(note_body), base64(log_public_key))` plus `note_body` must equal `<origin>\n<tree_size>\n<b64(root)>\n`. Show a skeleton while checking.
 - **Witness cosignatures** row: for each witness in `/v1/keys.witness_keys` (order witness-a, witness-b): chip showing id + `cosigned HH:MM:SS UTC` + green **valid** / red **INVALID** (verify each signature over the same `note_body` with its witness key) or grey **missing**. Summary line: "2 of 2 witnesses cosigned — threshold met (needs 1)."
 - **Note body** collapsible (`<details>`): the three lines verbatim + **Copy** button (what an external verifier would sign/check).
 - Headline source: latest assembled checkpoint (`GET /v1/checkpoint`). If it has no valid signature show a red strip "Latest checkpoint could not be verified in this browser."
@@ -160,34 +162,36 @@ Card "Check that history only grew".
 
 - Two inputs: **From size** and **To size** (number inputs; `<datalist>` of checkpoint sizes loaded from `GET /v1/checkpoints?since_size=0&limit=200` — if `has_more`, add a hint "showing latest 200 checkpoint sizes; type any older checkpoint size"). Defaults: from = latest checkpoint below the head if one exists, else head; to = head size. Swap button.
 - **Check** → `GET /v1/consistency?from=A&to=B`; then verify **in the browser** with the contract algorithm (`verify_consistency` in `verify.js`, SHA-256 via `crypto.subtle`) against `root_from` / `root_to`, and also check `root_to` equals the known checkpoint root at size B from `/v1/checkpoint?size=B` (if that returns 404 in the first 200, fetch it).
-- Result: green **"Consistent: the tree at size B contains the tree at size A."** with path length and hashes (expandable); red **"Consistency proof INVALID"** with what failed; 400/404 → red message from `error.message`. A==B shows "Same size — roots match" or mismatch.
+- Result: green **"Consistent: the tree at size B contains the tree at size A."** with path length and shortened, copyable hashes (expandable); errors use plain English with **Retry**. A==B verifies the API roots and empty proof.
 - Explain in one grey line: "A consistency proof shows the older tree is a prefix of the newer one: nothing was removed or rewritten in between."
 
-## 2.5 Entries section
+## 2.5 Entries section (displayed before consistency)
 
 - Toolbar: **Index lookup** (number input + **Go**; invalid/out-of-range → inline "No entry at index N") and pager **Newer** / **Older** with range label "Entries 1022–1041 of 1,042".
 - Data: `GET /v1/entries?before=<N>&limit=20` (initial `before` omitted). **Older** sets `before = last entry index`; **Newer** goes back through the stored page stack (or `before = first index + 20`). **Go** loads `before = index + 1`, then highlights the first row (`?index=1` deep link). Newest entry first.
-- Each row: `#index`, type short title, issuer key id, kind chip (`Issue` neutral / `Correction` amber / `Revocation` red), `logged_at` (DD Mon, HH:MM IST), lifecycle pill from `status` (`current` green / `superseded` amber / `revoked` red; when superseded/revoked show "→ #superseded_by_index"). Rows are not clickable for private data; a chevron expands inline details fetched from `GET /v1/entry/{index}`: leaf, prev_index, empty note "The log stores only hashes and dates — never names or field values."
+- Responsive table columns: `#index`, record type, issuer key, logged time, kind, status and details. Long hashes are shortened in the middle with a copy control. Rows never expose private fields.
 - Empty state when tree size is 0: "The log is empty."
 
-## 2.6 Key registry section
+## 2.6 Key registry tabs
 
-Three small tables from `/v1/keys`:
+Three tabs from the same `/v1/keys` response:
 
 - **Log keys**: key id, alg, status pill, not before, revoked at, public key (short + copy).
 - **Witness keys**: witness id, key id, alg, status, not before, revoked at, public key (short + copy).
 - **Issuer keys**: key id, record type, display name, alg, status (`active` green / `retired` neutral / `revoked` red), not before, revoked at, public key (JWK x/y short + copy).
+- Tabs support keyboard navigation. A table header is only rendered when that key group has rows; otherwise show a clear empty state.
 - Footnote: "Checkpoint signatures use ML-DSA-44 (post-quantum). Record signatures use ECDSA P-256. Verification happens in your browser."
 
 ## 2.7 "How to read this page" footer
 
-Four short bullets: checkpoint = signed statement of size + root; witnesses cosign only consistent growth and publish refusals; the log stores only hashes and dates (no personal data); a `Verified` record in the app means unchanged since logged — not that the contents are true. Links: `/verify/` (verifier app) and `/` (home).
+Short definitions: checkpoint = signed statement of size + root; witness = an independent check that new entries extend the earlier log; consistency proof = evidence that an older log is a prefix of a newer one; verified = unchanged since logged, not proof the contents are true. Links: `/verify/` (verifier app) and `/` (home).
 
 ## 2.8 States checklist (both pages)
 
-- [ ] Loading skeletons on first paint; content replaces them.
-- [ ] Empty states (no records; empty log; no alerts → alerts section hidden; no evidence → no list).
-- [ ] API error banner with Retry; stale-data strip on later poll failures.
+- [ ] Each data section has loading skeleton, empty, retryable error and stale-data states; never show an empty table header.
+- [ ] API errors use plain English; do not show raw JavaScript exceptions.
+- [ ] No alerts → alerts section hidden; no evidence → clear empty state.
+- [ ] A stale-data strip with Retry appears after poll failures; retain the last successful data.
 - [ ] Auto-refresh pauses when the tab is hidden (`document.visibilityState`) and resumes on focus; never resets open `<details>`, pager position or the consistency result.
 - [ ] All timestamps rendered from UTC in the viewer's locale for "logged/signed/detected" and explicitly labelled `UTC` inside technical blocks; dates (`issued_at`) are shown as DD/MM/YYYY without timezone conversion.
 - [ ] Both pages work with keyboard only; focus moves to the result heading after issue.

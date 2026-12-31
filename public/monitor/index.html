@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/shared/tokens.css">
   <link rel="stylesheet" href="/monitor/style.css">
 </head>
-<body>
+<body class="monitor-shell">
   <header class="topbar">
     <a class="brand" href="/">Bharat Log <span>Public Monitor</span></a>
     <div class="top-actions">
@@ -19,57 +19,81 @@
     </div>
   </header>
   <main class="page">
-    <div id="connection-banner" class="banner amber" role="status" hidden></div>
+    <div id="connection-banner" class="state stale-state" role="status" hidden>
+      <span id="connection-message"></span>
+      <button id="retry-connection" class="button" type="button">Retry</button>
+    </div>
+    <section class="panel status-panel" aria-labelledby="head-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">PUBLIC TRANSPARENCY LOG</p><h1 id="head-title">Log status</h1></div>
+        <span id="head-validity" class="pill">Checking</span>
+      </div>
+      <div id="head-state" class="section-state" aria-live="polite"></div>
+      <div id="head-content"></div>
+    </section>
     <section id="alerts" class="alert-section" hidden>
       <h2>Witness refusal recorded</h2>
       <div id="alerts-list"></div>
     </section>
-    <section class="panel head-card" aria-labelledby="head-title">
-      <div class="section-heading">
-        <div><p class="eyebrow">PUBLIC TRANSPARENCY LOG</p><h1 id="head-title">Latest checkpoint</h1></div>
-        <span id="head-validity" class="pill">Checking…</span>
-      </div>
-      <div id="head-content" class="loading">Loading latest checkpoint…</div>
-    </section>
-    <section class="section">
-      <div class="section-heading"><div><h2>Witnesses</h2><p class="muted">Witnesses check that the log only grows consistently.</p></div></div>
+    <section class="section" aria-labelledby="witness-heading">
+      <div class="section-heading"><div><h2 id="witness-heading">Witnesses</h2><p class="muted">Witnesses check that the log only grows consistently.</p></div></div>
+      <div id="witness-state" class="section-state" aria-live="polite"></div>
       <div id="witness-cards" class="witness-grid"></div>
     </section>
-    <section class="panel section checker">
-      <h2>Check that history only grew</h2>
-      <p class="muted">A consistency proof shows the older tree is a prefix of the newer one: nothing was removed or rewritten in between.</p>
-      <form id="consistency-form" class="consistency-form">
-        <label>From size <input id="from-size" type="number" min="1" list="checkpoint-sizes" required></label>
-        <button id="swap-sizes" class="button" type="button" aria-label="Swap checkpoint sizes">Swap</button>
-        <label>To size <input id="to-size" type="number" min="1" list="checkpoint-sizes" required></label>
-        <datalist id="checkpoint-sizes"></datalist>
-        <button class="button primary" type="submit">Check</button>
-      </form>
-      <p id="consistency-result" role="status" aria-live="polite"></p>
-      <details id="proof-details" hidden><summary>Proof hashes</summary><pre id="proof-path" class="mono"></pre></details>
-    </section>
-    <section class="panel section entries">
+    <section class="panel section entries" aria-labelledby="entries-heading">
       <div class="section-heading">
-        <div><h2>Entries</h2><p id="entries-range" class="muted">Loading entries…</p></div>
-        <form id="index-form" class="index-form"><label for="index-lookup">Index lookup</label><input id="index-lookup" type="number" min="0"><button class="button" type="submit">Go</button></form>
+        <div><h2 id="entries-heading">Entries</h2><p id="entries-range" class="muted">Loading entries…</p></div>
+        <form id="index-form" class="index-form"><label for="index-lookup">Find an entry</label><input id="index-lookup" type="number" min="0" inputmode="numeric"><button class="button" type="submit">Go</button></form>
       </div>
-      <p id="entry-error" class="banner" role="alert" hidden></p>
+      <div id="entry-error" class="inline-error" role="alert" hidden></div>
+      <div id="entries-state" class="section-state" aria-live="polite"></div>
       <div id="entries-list"></div>
       <div class="pager"><button id="newer" class="button" type="button" disabled>Newer</button><button id="older" class="button" type="button" disabled>Older</button></div>
     </section>
-    <section class="section">
-      <h2>Key registry</h2>
-      <div id="key-tables" class="panel key-panel">Loading public keys…</div>
-      <p class="muted">Checkpoint signatures use ML-DSA-44 (post-quantum). Record signatures use ECDSA P-256. Verification happens in your browser.</p>
+    <section class="panel section checker" aria-labelledby="consistency-heading">
+      <h2 id="consistency-heading">Consistency check</h2>
+      <p class="muted">A consistency proof shows the older tree is a prefix of the newer one: nothing was removed or rewritten in between.</p>
+      <form id="consistency-form" class="consistency-form">
+        <label>From size <input id="from-size" type="number" min="1" list="checkpoint-sizes" required inputmode="numeric"></label>
+        <button id="swap-sizes" class="button" type="button" aria-label="Swap checkpoint sizes">Swap</button>
+        <label>To size <input id="to-size" type="number" min="1" list="checkpoint-sizes" required inputmode="numeric"></label>
+        <datalist id="checkpoint-sizes"></datalist>
+        <button id="check-consistency" class="button primary" type="submit">Check</button>
+      </form>
+      <p id="checkpoint-hint" class="muted" hidden></p>
+      <div id="consistency-state" class="section-state" aria-live="polite">Choose two checkpoint sizes to begin.</div>
+      <details id="proof-details" hidden><summary>Proof hashes</summary><div id="proof-path" class="proof-hashes"></div></details>
     </section>
-    <footer class="panel footer">
-      <h2>How to read this page</h2>
-      <ul>
-        <li>A checkpoint is a signed statement of the log size and root.</li>
-        <li>Witnesses cosign consistent growth and publish refusals.</li>
-        <li>The public log stores hashes and dates, never personal fields.</li>
-        <li>A verified record means unchanged since it was logged, not that its contents are true.</li>
-      </ul>
+    <section class="panel section key-panel" aria-labelledby="keys-heading">
+      <div class="section-heading">
+        <div><h2 id="keys-heading">Public key registry</h2><p class="muted">These are the public keys used to check log, witness, and issuer signatures.</p></div>
+      </div>
+      <div id="key-state" class="section-state" aria-live="polite"></div>
+      <div class="key-tabs" role="tablist" aria-label="Key type">
+        <button id="key-tab-log" class="key-tab" type="button" role="tab" aria-selected="true" aria-controls="key-panel-log" tabindex="0" data-key-tab="log">Log</button>
+        <button id="key-tab-witness" class="key-tab" type="button" role="tab" aria-selected="false" aria-controls="key-panel-witness" tabindex="-1" data-key-tab="witness">Witness</button>
+        <button id="key-tab-issuer" class="key-tab" type="button" role="tab" aria-selected="false" aria-controls="key-panel-issuer" tabindex="-1" data-key-tab="issuer">Issuer</button>
+      </div>
+      <section id="key-panel-log" class="key-tab-panel" role="tabpanel" aria-labelledby="key-tab-log">
+        <div id="key-log-state" class="section-state"></div><div id="key-log-table"></div>
+      </section>
+      <section id="key-panel-witness" class="key-tab-panel" role="tabpanel" aria-labelledby="key-tab-witness" hidden>
+        <div id="key-witness-state" class="section-state"></div><div id="key-witness-table"></div>
+      </section>
+      <section id="key-panel-issuer" class="key-tab-panel" role="tabpanel" aria-labelledby="key-tab-issuer" hidden>
+        <div id="key-issuer-state" class="section-state"></div><div id="key-issuer-table"></div>
+      </section>
+      <p class="muted key-note">Checkpoint signatures use ML-DSA-44. Issuer signatures use ECDSA P-256. Verification happens in your browser.</p>
+    </section>
+    <footer class="panel footer" aria-labelledby="help-heading">
+      <h2 id="help-heading">How to read this page</h2>
+      <dl class="help-list">
+        <div><dt>Checkpoint</dt><dd>A signed statement of the log size and root hash.</dd></div>
+        <div><dt>Witness</dt><dd>An independent check that new entries extend the earlier log.</dd></div>
+        <div><dt>Consistency proof</dt><dd>Evidence that an older log is a prefix of a newer one.</dd></div>
+        <div><dt>Verified</dt><dd>The record has not changed since it was logged; this does not prove its contents are true.</dd></div>
+      </dl>
+      <p class="muted">The public log contains hashes and dates, not private record fields.</p>
       <a href="/verify/">Open the verifier</a> · <a href="/">Home</a>
     </footer>
   </main>

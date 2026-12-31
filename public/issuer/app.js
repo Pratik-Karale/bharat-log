@@ -19,7 +19,9 @@ let selectedType = "income_certificate";
 let correction = null;
 let revokeTarget = null;
 let records = [];
+let recordsLoaded = false;
 let currentPdfUrl = null;
+let detailOpener = null;
 
 class ApiError extends Error {
   constructor(response, body) {
@@ -101,13 +103,36 @@ $("#unlock-form").addEventListener("submit", async (event) => {
 });
 
 $("#lock-button").addEventListener("click", () => lock());
-$("#close-detail").addEventListener("click", () => { $("#record-detail").hidden = true; });
+$("#close-detail").addEventListener("click", closeRecordDetail);
+$("#record-detail").addEventListener("click", (event) => {
+  if (event.target === $("#record-detail")) closeRecordDetail();
+});
+$("#record-detail").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeRecordDetail();
+    return;
+  }
+  if (event.key === "Tab") {
+    const focusable = $$('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])', $("#record-detail"));
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
+});
 $("#close-pdf").addEventListener("click", closePdf);
 $("#cancel-revoke").addEventListener("click", () => $("#revoke-dialog").close());
 $("#confirm-revoke").addEventListener("click", performRevocation);
 
 function selectTab(name) {
   const tab = ["issue", "records", "keys"].includes(name) ? name : "issue";
+  if (tab !== "records" && !$("#record-detail").hidden) closeRecordDetail(false);
   location.hash = tab;
   $$("[data-tab]").forEach((button) => {
     button.setAttribute("aria-current", button.dataset.tab === tab ? "page" : "false");
@@ -536,8 +561,22 @@ $("#filter-type").addEventListener("change", loadRecords);
 $("#filter-status").addEventListener("change", loadRecords);
 $("#refresh-records").addEventListener("click", loadRecords);
 
+function showRecordsError(message, retryAction = loadRecords) {
+  const banner = $("#records-error");
+  const text = document.createElement("span");
+  text.textContent = message;
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "button";
+  retry.textContent = "Retry";
+  retry.addEventListener("click", retryAction);
+  banner.replaceChildren(text, retry);
+  banner.hidden = false;
+}
+
 async function loadRecords() {
   if (!token || !params) return;
+  if (!recordsLoaded) $("#records-loading").hidden = false;
   const query = new URLSearchParams({ limit: "100" });
   if ($("#search-records").value) query.set("q", $("#search-records").value.trim());
   if ($("#filter-type").value) query.set("record_type", $("#filter-type").value);
@@ -545,11 +584,14 @@ async function loadRecords() {
   try {
     const result = await jsonApi(`/issuer-api/records?${query}`);
     records = result.records;
+    recordsLoaded = true;
     renderRecords();
     $("#records-error").hidden = true;
   } catch (error) {
-    $("#records-error").textContent = error.message || "Cannot load records.";
-    $("#records-error").hidden = false;
+    $("#records-loading").hidden = true;
+    showRecordsError(recordsLoaded
+      ? "Could not refresh records. Showing the last loaded results."
+      : error.message || "Cannot load records.");
   }
 }
 
@@ -592,21 +634,36 @@ function renderRecords() {
     row.append(pdfCell);
     body.append(row);
   }
+  $("#records-loading").hidden = true;
+  $("#records-table-wrap").hidden = records.length === 0;
   $("#records-empty").hidden = records.length > 0;
-  $("#records-empty").textContent = records.length ? "" : "No records yet. Issue the first one from the Issue tab.";
+  const filtered = Boolean($("#search-records").value.trim() || $("#filter-type").value || $("#filter-status").value);
+  $("#records-empty").textContent = records.length ? "" : filtered ? "No records match these filters." : "No records yet. Issue the first one from the Issue tab.";
 }
 
 async function openRecord(id) {
-  selectTab("records");
+  if ($("#record-detail").hidden) detailOpener = document.activeElement;
+  if ($("#records-tab").hidden) selectTab("records");
   try {
     const result = await jsonApi(`/issuer-api/records/${encodeURIComponent(id)}`);
     renderDetail(result);
+    $("#records-error").hidden = true;
     $("#record-detail").hidden = false;
-    $("#record-detail").scrollIntoView({ behavior: "smooth", block: "start" });
+    document.body.classList.add("detail-open");
+    $("#close-detail").focus();
   } catch (error) {
-    $("#records-error").textContent = error.message;
-    $("#records-error").hidden = false;
+    showRecordsError(error.message || "Could not load record details.", () => openRecord(id));
   }
+}
+
+function closeRecordDetail(restoreFocus = true) {
+  $("#record-detail").hidden = true;
+  document.body.classList.remove("detail-open");
+  const opener = detailOpener && detailOpener.isConnected && !detailOpener.closest("[hidden]")
+    ? detailOpener
+    : $("#records-heading");
+  detailOpener = null;
+  if (restoreFocus) opener.focus();
 }
 
 function renderDetail({ record, chain }) {
@@ -690,6 +747,7 @@ function startCorrection(record) {
   renderTypes();
   renderForm({ ...record.fields, issued_at: localToday() }, natural);
   selectTab("issue");
+  $("#form-title").focus();
 }
 
 async function revokeRecord(record) {
@@ -755,20 +813,69 @@ async function loadKeys() {
   const target = $("#keys-content");
   target.replaceChildren();
   const groups = [
-    ["Issuer keys", keys.issuer_keys.map((key) => [key.key_id, key.record_type, key.display_name, key.alg, key.status, key.not_before, key.revoked_at || "—"])],
-    ["Log keys", keys.log_keys.map((key) => [key.key_id, key.alg, key.status, key.not_before, key.revoked_at || "—"])],
-    ["Witness keys", keys.witness_keys.map((key) => [key.witness_id, key.key_id, key.alg, key.status, key.not_before, key.revoked_at || "—"])],
+    {
+      title: "Issuer keys",
+      headings: ["Key ID", "Record type", "Issuer", "Algorithm", "Status", "Valid from", "Revoked"],
+      rows: keys.issuer_keys.map((key) => [
+        key.key_id,
+        params.record_types[key.record_type]?.title || key.record_type,
+        key.display_name,
+        key.alg,
+        key.status,
+        key.not_before,
+        key.revoked_at || "—",
+      ]),
+    },
+    {
+      title: "Log keys",
+      headings: ["Key ID", "Algorithm", "Status", "Valid from", "Revoked"],
+      rows: keys.log_keys.map((key) => [key.key_id, key.alg, key.status, key.not_before, key.revoked_at || "—"]),
+    },
+    {
+      title: "Witness keys",
+      headings: ["Witness", "Key ID", "Algorithm", "Status", "Valid from", "Revoked"],
+      rows: keys.witness_keys.map((key) => [key.witness_id, key.key_id, key.alg, key.status, key.not_before, key.revoked_at || "—"]),
+    },
   ];
-  for (const [title, rows] of groups) {
+  for (const group of groups) {
     const heading = document.createElement("h2");
-    heading.textContent = title;
-    const table = document.createElement("table");
-    table.className = "key-table";
-    for (const rowData of rows) {
-      const row = table.insertRow();
-      rowData.forEach((value) => row.insertCell().textContent = value ?? "—");
+    heading.textContent = group.title;
+    target.append(heading);
+    if (!group.rows.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-state";
+      empty.textContent = `No ${group.title.toLowerCase()} are registered.`;
+      target.append(empty);
+      continue;
     }
-    target.append(heading, table);
+    const table = document.createElement("table");
+    table.className = "data-table key-table";
+    const header = table.createTHead().insertRow();
+    group.headings.forEach((label) => {
+      const cell = document.createElement("th");
+      cell.scope = "col";
+      cell.textContent = label;
+      header.append(cell);
+    });
+    const body = table.createTBody();
+    for (const rowData of group.rows) {
+      const row = body.insertRow();
+      rowData.forEach((value, index) => {
+        const cell = row.insertCell();
+        cell.dataset.label = group.headings[index];
+        if (group.headings[index] === "Status") {
+          const tone = value === "active" ? "green" : value === "revoked" ? "red" : "neutral";
+          cell.append(statusPill(value, tone));
+        } else {
+          cell.textContent = value ?? "—";
+          if (["Key ID", "Witness", "Valid from", "Revoked"].includes(group.headings[index])) cell.className = "mono";
+        }
+      });
+    }
+    const wrapper = document.createElement("div");
+    wrapper.className = "table-wrap";
+    wrapper.append(table);
+    target.append(wrapper);
   }
 }
 
