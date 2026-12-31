@@ -3,7 +3,7 @@
 > **Owner:** P2 · **Implements in:** `public/verify/` (app) and `verifier-tests/` (tests, not deployed)
 > **Contract:** [`../CONTRACT.md`](../CONTRACT.md) (frozen) · **Vectors:** [`../fixtures/v1/`](../fixtures/v1/)
 
-The citizen's side. A static **offline-first Progressive Web App**: scan the QR printed on a record, type the values from its printed Verification Block, and get a verdict computed entirely on the device. It trusts a checkpoint only if the log signature and at least one witness signature verify under keys already saved on the device.
+The citizen's side. A static **offline-first Progressive Web App**: scan the QR printed on a record (or upload the record PDF, which fills the form on-device), check the values from its printed Verification Block, and get a verdict computed entirely on the device. It trusts a checkpoint only if the log signature and at least one witness signature verify under keys already saved on the device.
 
 ## Read in this order
 
@@ -21,7 +21,8 @@ The citizen's side. A static **offline-first Progressive Web App**: scan the QR 
 |---|---|
 | UI | Vanilla HTML + CSS + ES modules. **No build step, no framework, no runtime npm dependencies, no CDN.** |
 | Crypto | WebCrypto (`crypto.subtle`) when available (secure contexts): SHA-256, ECDSA P-256 verify (raw `r‖s`), CSPRNG. Pure-JS fallback in `softcrypto.mjs` for plain-HTTP origins where `crypto.subtle` is undefined: SHA-256 everywhere, plus ECDSA P-256 verify in the verifier. ML-DSA-44 verify: vendored `@noble/post-quantum` 0.8.1 bundle (see below). |
-| QR decode | Camera frames via `getUserMedia` + vendored `jsQR` (single file); image upload via the same decoder. JW QR scanning is not used. |
+| QR decode | Camera frames via `getUserMedia` + vendored `jsQR` (single file); image upload via the same decoder. |
+| Record PDF | Uploaded PDFs are read entirely in the browser and never sent to the server: `pdf.mjs` extracts the Verification Block text and the embedded QR image (inflating PDF streams with vendored `fflate`), `jsQR` decodes the QR, and the form is prefilled for the user to review and verify. |
 | Storage | IndexedDB `bharatlog-verify` (keys, checkpoints, history summaries, alerts, meta). **Never** typed fields, receipts or evidence. |
 | Offline | Service worker precaches the app shell; all verification logic and data live in the app. |
 | Network | Same-origin only (`/v1/*`), only when the user syncs or runs online checks. Zero analytics, zero external requests. |
@@ -39,7 +40,8 @@ The citizen's side. A static **offline-first Progressive Web App**: scan the QR 
 
    Result: one minified ESM file (~26 KB), no bare imports, MIT licence notice kept inline, exporting `ml_dsa44`. API: `ml_dsa44.verify(signature, message, publicKey)` — **signature first** (Uint8Arrays); `ml_dsa44.sign(message, secretKey)` exists too (used only by tests). Sanity check before committing: in Node, `ml_dsa44.verify(...)` on fixture `checkpoints.A.log_sig` with the fixture log public key returns `true`, and on checkpoint B's signature against checkpoint A's note body returns `false`. Record version, source and command in `public/verify/vendor/README.md`; add the bundle to the service-worker precache list.
 2. **QR decoder** — vendor `jsQR` (MIT) as `public/verify/vendor/jsQR.js` (its `dist/jsQR.js` UMD build; attach to `window.jsQR` by loading it with a classic `<script src="/verify/vendor/jsQR.js" defer>` before the module, or wrap the file into an ES module export). Record the version and source in `public/verify/vendor/README.md`.
-3. Icons/fonts: system fonts only; icons are inline SVG or PNGs you generate. No icon fonts.
+3. **PDF inflate** — bundle `unzlibSync` from `fflate@0.8.2` (MIT) as `public/verify/vendor/fflate.js` (see `vendor/README.md` for the exact command). Used by `pdf.mjs` to inflate FlateDecode streams inside record PDFs. Record the version, source and command in `public/verify/vendor/README.md`; add the bundle to the service-worker precache list.
+4. Icons/fonts: system fonts only; icons are inline SVG or PNGs you generate. No icon fonts.
 
 ### Content Security Policy (already set by hosting in `vercel.json` for `/verify/*`)
 
@@ -61,6 +63,7 @@ public/verify/
   style.css
   app.js                     DOM, router (hash routes), rendering
   scanner.js                 camera + image upload + jsQR wrapper (DOM)
+  pdf.mjs                    PURE: client-side record PDF reader — Verification Block text + embedded QR image (no DOM, no network)
   verify.mjs                 PURE: parseReceipt, computeCommitment, foldPath, verifyIssuerSig, verifyCheckpoint, verifyConsistency, decideVerdict — no DOM
   softcrypto.mjs             PURE: pure-JS SHA-256 + ES256 (P-256) verify fallback when crypto.subtle is missing (plain HTTP)
   sync.mjs                   PURE-ish sync algorithm; takes a fetch function + store so tests can drive it
@@ -70,10 +73,13 @@ public/verify/
   icons/                     icon-192.png, icon-512.png, icon-maskable-512.png, favicon.svg
   vendor/noble-mldsa.js      built bundle (do not edit) + vendor/README.md (version + build command)
   vendor/jsQR.js             vendored decoder (do not edit)
+  vendor/fflate.js           vendored unzlibSync bundle for PDF streams (do not edit)
   vendor/README.md           sources, versions, licences
 verifier-tests/
   run.mjs                    Node 20+ runner: imports ../public/verify/verify.mjs, sync.mjs, schemas.mjs and ../docs/fixtures/v1/fixtures.json
-  cases.mjs                  case definitions (T01–T43)
+  cases.mjs                  case definitions (T01–T46)
+  fixtures/                  record PDFs used by the PDF-reader tests + manifest.json
+  make_pdf_fixtures.py       regenerates fixtures/ from docs/fixtures/v1 + server/pdf.py
   RESULTS.md                 test + benchmark numbers (P2 fills in)
 ```
 

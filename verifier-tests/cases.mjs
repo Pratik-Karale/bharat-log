@@ -1,8 +1,25 @@
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
 import * as v from '../public/verify/verify.mjs'
 import { sync } from '../public/verify/sync.mjs'
+import { readRecordPdf } from '../public/verify/pdf.mjs'
 import { ml_dsa44 } from '../public/verify/vendor/noble-mldsa.js'
+const require = createRequire(import.meta.url)
+const jsQR = require('../public/verify/vendor/jsQR.js')
+const pdfDir = new URL('./fixtures/', import.meta.url)
+const pdfManifest = JSON.parse(readFileSync(new URL('manifest.json', pdfDir), 'utf8'))
+const qrFromPixels = (rgba, width, height) => {
+  const qr = jsQR(rgba, width, height, { inversionAttempts: 'attemptBoth' })
+  return qr ? Uint8Array.from(qr.binaryData) : null
+}
+const readFixturePdf = (file, decoder = qrFromPixels) =>
+  readRecordPdf(new Uint8Array(readFileSync(new URL(file, pdfDir))), decoder)
+const pdfVerdict = (out) => {
+  const validation = v.validateTyped(out.typed.record_type, out.typed.issued_at, out.typed.fields)
+  assert(validation.ok, JSON.stringify(validation.errors))
+  return offline(validation.inputs, out.receipt)
+}
 const fixture = (name) =>
   JSON.parse(readFileSync(new URL('../docs/fixtures/v1/' + name + '.json', import.meta.url)))
 const f = fixture('fixtures'),
@@ -478,6 +495,49 @@ export const cases = [
       assert.equal(saved.state.alerts.length, 0)
     } finally {
       Object.defineProperty(globalThis, 'crypto', descriptor)
+    }
+  },
+  async () => {
+    // PDF reader: printed Verification Block values + QR receipt from every
+    // fixture PDF, including all six record types and the body-only PDF.
+    for (const entry of pdfManifest) {
+      const out = readFixturePdf(entry.file)
+      assert.deepEqual(out.typed, entry.expected, entry.file)
+      assert.deepEqual(out.missing, [], entry.file)
+      if (entry.kind === 'body') {
+        assert.equal(out.receipt, null, entry.file)
+        assert.equal(out.receipt_code, null, entry.file)
+      } else {
+        assert.equal(out.receipt_code, f.receipts[entry.receipt].receipt_code, entry.file)
+        assert.equal(out.receipt.index, f.receipts[entry.receipt].index, entry.file)
+        assert.equal(out.receipt.tree_size, f.receipts[entry.receipt].tree_size, entry.file)
+      }
+    }
+  },
+  async () => {
+    // Auto-filled PDF data verifies unattended against the fixture cache.
+    await verdict(pdfVerdict(readFixturePdf('land-r1.pdf')), 'VERIFIED', 'OK')
+    await verdict(pdfVerdict(readFixturePdf('land-r3.pdf')), 'VERIFIED', 'OK')
+    const tampered = await pdfVerdict(readFixturePdf('tampered-income.pdf'))
+    await verdict(tampered, 'ALTERED', 'ISSUER_SIG_INVALID')
+    assert.notEqual(
+      tampered.receipt.receipt_code,
+      readFixturePdf('tampered-income.pdf').receipt_code,
+    )
+  },
+  async () => {
+    assert.throws(() => readFixturePdf('../cases.mjs'), /Not a PDF file/)
+    const withQr = new Uint8Array(readFileSync(new URL('land-r1.pdf', pdfDir)))
+    const noQr = readFixturePdf('land-r1.pdf', () => null)
+    assert.equal(noQr.receipt, null)
+    assert.equal(noQr.typed.record_type, 'land_extract_7_12')
+    for (const cut of [20, 200, withQr.length >> 1, withQr.length - 20]) {
+      try {
+        const out = readRecordPdf(withQr.subarray(0, cut), qrFromPixels)
+        assert(out && typeof out.typed === 'object')
+      } catch (error) {
+        assert.match(String(error.message), /PDF|filter|stream|offset|invalid/i)
+      }
     }
   },
 ]

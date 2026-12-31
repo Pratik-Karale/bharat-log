@@ -4,6 +4,10 @@ const camera = document.querySelector('#camera'),
   torch = camera.querySelector('#torch')
 const canvas = document.createElement('canvas'),
   context = canvas.getContext('2d', { willReadFrequently: true })
+export function decodeQr(rgba, width, height) {
+  const qr = window.jsQR(rgba, width, height, { inversionAttempts: 'attemptBoth' })
+  return qr ? Uint8Array.from(qr.binaryData) : null
+}
 function decode(image, max) {
   const width = image.videoWidth || image.width,
     height = image.videoHeight || image.height
@@ -12,9 +16,9 @@ function decode(image, max) {
   canvas.height = Math.round(height * scale)
   context.drawImage(image, 0, 0, canvas.width, canvas.height)
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height)
-  const qr = window.jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: 'attemptBoth' })
   canvas.width = 0
-  return qr && parseReceipt(Uint8Array.from(qr.binaryData))
+  const bytes = decodeQr(pixels.data, pixels.width, pixels.height)
+  return bytes && parseReceipt(bytes)
 }
 export async function upload(file) {
   const image = await createImageBitmap(file)

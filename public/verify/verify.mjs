@@ -285,7 +285,7 @@ export async function decideVerdict(receipt, typed, { keys, checkpoints, meta })
     evidence_version: 1,
     contract: 'bharatlog/v1',
     generated_at: now(),
-    app: { name: 'Bharat Log Verifier', version: '1.0.2' },
+    app: { name: 'Bharat Log Verifier', version: '1.0.3' },
     mode: 'offline',
     inputs,
     receipt: {

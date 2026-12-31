@@ -17,14 +17,14 @@ Words: see `docs/GLOSSARY.md`. Buttons are verbs. Never say "tamper-proof", "imm
 
 Top to bottom:
 
-1. **Intro**: "Check a government record" / "Scan the QR on the record, then type the values printed in its Verification Block."
+1. **Intro**: "Check a government record" / "Scan the QR or upload the record PDF to fill in the printed values, then verify against the log."
 2. **Offline strip** (only when offline): grey-blue info card "Offline — you can still verify records whose checkpoint is saved on this device."
 3. **Snapshot card** (from IndexedDB `meta` + cached keys/checkpoints):
    - Synced state: "**Ready offline** · Checkpoints to size **1,042** · 2 witnesses · Synced 2 min ago" + full-width secondary button **Sync now** (spinner + "Syncing…" while running; disabled offline with helper "Connect to the internet to sync.").
    - Never synced: amber card "**Not synced yet** — sync once while online so you can verify offline later." + primary **Sync now**.
    - Stale (last sync > 24 h, or an online check saw a newer tree than cached): amber dot + "Last synced 2 days ago".
    - Sync outcome toast: "Synced — N new checkpoints (to size X)" / "Already up to date" / error text from §7 (e.g. "Couldn't reach the log. Try again."). A sync alert (§5) shows in the card as a red line "Sync stopped: conflicting history detected" with **View** → Witnesses.
-4. **Primary actions**: big primary button **Scan QR code** (camera icon); secondary button **Upload QR image** (file input `accept="image/*"` — no `capture` so the gallery is offered). Both disabled while a previous scan is being processed.
+4. **Primary actions**: big primary button **Upload record PDF** (file input `accept="application/pdf,.pdf"`, read on-device); secondary buttons **Scan QR code** and **Upload QR image** (file input `accept="image/*"` — no `capture` so the gallery is offered). Small helper under the buttons: "The PDF is read on this device and never uploaded." All disabled while a previous file/scan is being processed.
 5. **How this works** (link → `#/about`).
 6. **Recent verifications** (if any): heading + note "Saved on this device: verdict and receipt code only — never the values you typed." Up to 5 rows: verdict badge (word + colour), document type title, `#index · Receipt code XXXX-XXXX`, relative time ("5 min ago"). Tap a row → small sheet with verdict meaning, mode, when, and [OK]. No re-run. **Clear history** text-button with confirm.
 
@@ -36,10 +36,11 @@ Full-screen overlay (`role="dialog"`, `aria-modal="true"`): dark background, liv
 - Decoded bytes: pass through `parseReceipt`. Unreadable → keep scanning and show a non-blocking red strip at the bottom "That QR code is not a Bharat Log receipt." (do not reopen the sheet for every failed frame; throttle the message to once per 3 s).
 - Valid → vibrate 50 ms if supported, stop camera, navigate to `#/enter`.
 - Image upload: draw the file into a canvas (downscale if > 1600 px), run jsQR. Failure: toast "No Bharat Log QR code found in that image." Success: same as camera.
+- PDF upload: read the file's bytes in the page (`File.arrayBuffer`), extract the Verification Block text and embedded QR image with `pdf.mjs` (no network request; the PDF is never uploaded), decode the QR with jsQR. Success: fill the receipt and all printed values, then go to `#/enter` with toast "Details filled from the PDF. Review and verify." (some fields missing → "Filled from the PDF. Some details were missing — fill them in."). Not a PDF → "That file is not a PDF."; no Bharat Log receipt → "No Bharat Log receipt found in that PDF."; other parse errors → "Could not read that PDF. Try the QR code instead."; stay on home, re-enable the buttons.
 
 ## 2. Field entry — `#/enter`
 
-Header: back arrow → Home (confirm: "Discard this scan?" only if fields are non-empty), title **Enter printed values**.
+Header: back arrow → Home (confirm: "Discard this scan?" only if fields are non-empty), title **Enter printed values**. Fields arrive empty (QR scan) or prefilled from an uploaded record PDF; every value stays editable and is validated/submitted exactly the same way.
 
 1. **Receipt summary card** (grey, monospace values): "Receipt · entry **#1** · tree size **3** · root `823c77…0b5f` · issuer signature included". Link `<details>` "Receipt details" listing: version, record type hint, index, tree size, path length, root, salt, h_doc, prev_leaf, issuer signature (all hex/base64, copyable). (Transparency; not required to use.)
 2. **Record type**: label "Document title printed on the record". Six radio cards in contract order with title + issuer code (e.g. **7/12 Land Extract** · `REV-HAVELI`). The QR's `type_hint` is pre-selected with helper: "The receipt suggests **7/12 Land Extract**. Check it matches the title printed on the record." If the user picks a different type: neutral note "The receipt suggested a different type. That's okay — the typed title is what gets checked." (No error.)

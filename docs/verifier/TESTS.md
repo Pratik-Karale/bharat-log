@@ -2,7 +2,7 @@
 
 Two layers:
 
-1. **`verifier-tests/run.mjs`** — plain Node 20+ script (no framework, no install), imports the *same* `public/verify/verify.mjs`, `sync.mjs`, `schemas.mjs`, `store.mjs` the browser uses, loads `docs/fixtures/v1/fixtures.json` + `TEST-KEYS-ONLY.json`, and runs T01–T43 with an in-memory store and a scripted fake `fetch`. Exit code 0 only if every case passes. Run from the repo root: `node verifier-tests/run.mjs`.
+1. **`verifier-tests/run.mjs`** — plain Node 20+ script (no framework, no install), imports the *same* `public/verify/verify.mjs`, `sync.mjs`, `schemas.mjs`, `store.mjs`, `pdf.mjs` the browser uses, loads `docs/fixtures/v1/fixtures.json` + `TEST-KEYS-ONLY.json` and the record PDFs in `verifier-tests/fixtures/`, and runs T01–T46 with an in-memory store and a scripted fake `fetch`. Exit code 0 only if every case passes. Run from the repo root: `node verifier-tests/run.mjs`.
 2. **Manual / browser checks** (S-series, P-series) done in Chrome/Android against the local server or the deployed URL. Results go in `verifier-tests/RESULTS.md`.
 
 Test helpers you will need in `run.mjs`: `b64d`, `hex`, `utf8`, `sha256` via `crypto.subtle`; `ml_dsa44.sign(msg, sk)` from the vendored bundle to mint valid-signature forged checkpoints with the fixture keys; `makeReceipt(index, size, path, root, salt, h_doc, prev_leaf, sig, typeCode)` to build QR bytes; a `FakeStore` implementing the `store.mjs` interface in memory; a `fakeFetch(routes)` returning fixture objects or throwing.
@@ -75,6 +75,9 @@ Build fake responses from fixtures. Forged checkpoints are signed with the fixtu
 | T41 | pure-JS `softcrypto.sha256` vs WebCrypto for lengths 0–1000 (block boundaries) and every fixture commitment preimage | identical digests |
 | T42 | pure-JS `softcrypto.verifyP256` on every fixture issuer signature (valid, flipped bit, wrong message) and 8 random WebCrypto P-256 signatures | valid accepted, tampered rejected |
 | T43 | `crypto.subtle` removed (plain-HTTP simulation, `getRandomValues` kept): offline + online verdict and full `sync` | `VERIFIED`, sync stores 2 checkpoints, no alerts |
+| T44 | PDF reader: every fixture PDF in `verifier-tests/fixtures/manifest.json` (all six record types, both fixture receipts, a tampered receipt, and a body-only PDF) with real jsQR decoding | `record_type`, `issued_at` and every field equal the manifest; QR receipt code/index/tree_size match the fixture receipt; the body-only PDF has no receipt and no receipt code |
+| T45 | Auto-filled PDF data through `validateTyped` + `decideVerdict` against the fixture cache | `land-r1.pdf` and `land-r3.pdf` → `VERIFIED` / `OK`; `tampered-income.pdf` → `ALTERED` / `ISSUER_SIG_INVALID`, computed receipt code differs from the QR receipt code |
+| T46 | PDF robustness: non-PDF bytes; a PDF decoded with QR extraction disabled; PDFs truncated at 20, 200, half and -20 bytes | non-PDF throws `Not a PDF file`; no QR → receipt null but printed fields still extracted; truncated PDFs never crash with an unexpected error |
 
 ## E. Browser, PWA and security checks (manual, record in RESULTS.md)
 
@@ -93,6 +96,9 @@ Build fake responses from fixtures. Forged checkpoints are signed with the fixtu
 | S11 | Keyboard-only flow (upload path) and screen reader labels on icon buttons | complete verification possible without touch/mouse; buttons have accessible names |
 | S12 | Update flow: bump `APP_VERSION` + `PRECACHE` change | "A new version is ready" toast; Reload activates the new worker and old cache is deleted |
 | S13 | Alert displays: seed fake alerts in IndexedDB (FORK, KEY_SUBSTITUTION) and open Witnesses | red cards with plain descriptions + technical details |
+| S14 | Plain-HTTP origin (no `crypto.subtle`): sync, upload QR image, enter values, verify | `VERIFIED` with online check; receipt code matches; no console errors |
+| S15 | Upload record PDF on the home screen: form prefilled with receipt + printed values; then verify. Also non-PDF file, body-only PDF, and a second record type | `#/enter` prefilled (record type, issued date, every field); `✓ Verified`; network log shows no PDF upload (same-origin `/v1/*` GETs only); toasts for non-PDF / missing receipt; stays on home and buttons re-enable |
+| S16 | Installed PWA on HTTPS: update from previous version, then PDF upload | "A new version is ready" toast; Reload activates the new worker, deletes the old cache and precaches the new files; PDF upload verifies inside the installed shell |
 
 ## F. Performance (record real numbers in `verifier-tests/RESULTS.md`)
 
@@ -108,7 +114,7 @@ The bonus claim — **"verify a proof in a 1-lakh record log in under 2 seconds"
 
 ## Definition of done for P2
 
-- [ ] `node verifier-tests/run.mjs` → T01–T43 pass, exit code 0, no network access.
-- [ ] S01–S13 checked on local + deployed, P01–P05 measured; `verifier-tests/RESULTS.md` filled (commit, date, device, numbers).
+- [ ] `node verifier-tests/run.mjs` → T01–T46 pass, exit code 0, no network access.
+- [ ] S01–S16 checked on local + deployed, P01–P05 measured; `verifier-tests/RESULTS.md` filled (commit, date, device, numbers).
 - [ ] Every screen, state and copy block in `UI.md` exists; offline and online paths exercised on a real phone.
 - [ ] `docs/fixtures/v1/` untouched.

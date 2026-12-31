@@ -8,10 +8,10 @@ All constants and byte formats come from [`../CONTRACT.md`](../CONTRACT.md). Vec
 
 | Input | Source | Notes |
 |---|---|---|
-| Receipt bytes | decoded QR | binary, 203 + 32·L bytes |
-| `record_type` | **chosen by the user** on the field-entry screen (pre-selected from the QR hint) | decides `issuer_key_id` and the field schema |
-| `issued_at` | typed from the printed Verification Block (`YYYY-MM-DD`) | |
-| `fields` | typed from the printed Verification Block | trim outer whitespace only; never rewrite, upper-case or reformat |
+| Receipt bytes | decoded QR (camera, uploaded image, or the QR image embedded in an uploaded record PDF) | binary, 203 + 32·L bytes |
+| `record_type` | **chosen by the user** on the field-entry screen (pre-selected from the QR hint, or from the PDF title) | decides `issuer_key_id` and the field schema |
+| `issued_at` | typed from the printed Verification Block (`YYYY-MM-DD`), or prefilled from an uploaded record PDF | |
+| `fields` | typed from the printed Verification Block, or prefilled from an uploaded record PDF | trim outer whitespace only; never rewrite, upper-case or reformat |
 | Keys, checkpoints, threshold | device cache (IndexedDB) | written only by verified sync (§7) |
 | Latest checkpoint, consistency proof, inclusion proof, entry | fetched online (optional) | each verified locally before use |
 
@@ -57,7 +57,7 @@ node(a,b)     = SHA256( 0x01 || a || b )
 
 `foldInclusion(leaf, index, tree_size, path) -> {ok, root}` is `verify_inclusion` from CONTRACT §4.3 exactly. Return `root` even when `ok` is false (for evidence).
 
-Issuer signature: import `issuerKey.public_jwk` with WebCrypto (`{name:"ECDSA", namedCurve:"P-256"}`, `extractable:false`, `key_ops:["verify"]`) and call `crypto.subtle.verify({name:"ECDSA", hash:"SHA-256"}, key, issuer_sig, commitment)`. `issuer_sig` is raw `r‖s` (64 bytes), which is exactly what WebCrypto expects. False or an import/verify exception → signature invalid.
+Issuer signature: import `issuerKey.public_jwk` with WebCrypto (`{name:"ECDSA", namedCurve:"P-256"}`, `extractable:false`, `key_ops:["verify"]`) and call `crypto.subtle.verify({name:"ECDSA", hash:"SHA-256"}, key, issuer_sig, commitment)`. `issuer_sig` is raw `r‖s` (64 bytes), which is exactly what WebCrypto expects. False or an import/verify exception → signature invalid. On plain-HTTP origins, where `crypto.subtle` is undefined, the verifier uses the pure-JS SHA-256 and P-256 verification in `softcrypto.mjs` instead (same checks, same raw `r‖s` format).
 
 ## 5. Checkpoints — `verifyCheckpoint(cp, keys, threshold)`
 

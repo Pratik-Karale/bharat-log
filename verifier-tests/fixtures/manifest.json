@@ -1,0 +1,164 @@
+[
+  {
+    "file": "land-r1.pdf",
+    "kind": "final",
+    "receipt": "R1_idx1_at_3",
+    "verdict": "VERIFIED",
+    "expected": {
+      "record_type": "land_extract_7_12",
+      "issued_at": "2027-01-14",
+      "fields": {
+        "extract_no": "DEMO-712-2027-000117",
+        "village": "BANER",
+        "gat_no": "117",
+        "hissa": "2",
+        "area_hectare": "0.40",
+        "holder_name": "SUNITA R PATIL",
+        "mutation_no": "M-42",
+        "mutation_date": "2026-11-12"
+      }
+    }
+  },
+  {
+    "file": "land-r3.pdf",
+    "kind": "final",
+    "receipt": "R3_idx3_at_4",
+    "verdict": "VERIFIED",
+    "expected": {
+      "record_type": "land_extract_7_12",
+      "issued_at": "2027-01-20",
+      "fields": {
+        "extract_no": "DEMO-712-2027-000117",
+        "village": "BANER",
+        "gat_no": "117",
+        "hissa": "2",
+        "area_hectare": "0.40",
+        "holder_name": "SUNITA RAJESH PATIL",
+        "mutation_no": "M-43",
+        "mutation_date": "2026-12-20"
+      }
+    }
+  },
+  {
+    "file": "tampered-income.pdf",
+    "kind": "final",
+    "receipt": "R1_idx1_at_3",
+    "verdict": "ALTERED",
+    "expected": {
+      "record_type": "income_certificate",
+      "issued_at": "2027-01-02",
+      "fields": {
+        "certificate_no": "DEMO-INC-2026-004213",
+        "application_no": "DEMO-SRN-884210",
+        "applicant_name": "RAMESH K JADHAV",
+        "annual_income_inr": "120000",
+        "financial_year": "2026-27",
+        "purpose": "SCHOLARSHIP"
+      }
+    }
+  },
+  {
+    "file": "shape-income_certificate.pdf",
+    "kind": "shape",
+    "receipt": "R1_idx1_at_3",
+    "expected": {
+      "record_type": "income_certificate",
+      "issued_at": "2027-01-02",
+      "fields": {
+        "certificate_no": "DEMO-INC-2026-004213",
+        "application_no": "DEMO-SRN-884210",
+        "applicant_name": "RAMESH K JADHAV",
+        "annual_income_inr": "120000",
+        "financial_year": "2026-27",
+        "purpose": "SCHOLARSHIP"
+      }
+    }
+  },
+  {
+    "file": "shape-caste_certificate.pdf",
+    "kind": "shape",
+    "receipt": "R1_idx1_at_3",
+    "expected": {
+      "record_type": "caste_certificate",
+      "issued_at": "2027-01-05",
+      "fields": {
+        "certificate_no": "DEMO-CAS-2026-001187",
+        "application_no": "DEMO-SRN-771204",
+        "applicant_name": "ANITA S KALE",
+        "category": "OBC",
+        "purpose": "EDUCATION"
+      }
+    }
+  },
+  {
+    "file": "shape-birth_certificate.pdf",
+    "kind": "shape",
+    "receipt": "R1_idx1_at_3",
+    "expected": {
+      "record_type": "birth_certificate",
+      "issued_at": "2027-01-08",
+      "fields": {
+        "certificate_no": "DEMO-BRT-2026-000981",
+        "registration_no": "DEMO-REG-2026-04417",
+        "child_name": "AARAV R DESHMUKH",
+        "date_of_birth": "2024-08-14",
+        "sex": "M",
+        "place_of_birth": "PUNE"
+      }
+    }
+  },
+  {
+    "file": "shape-rti_reply.pdf",
+    "kind": "shape",
+    "receipt": "R1_idx1_at_3",
+    "expected": {
+      "record_type": "rti_reply",
+      "issued_at": "2026-12-20",
+      "fields": {
+        "registration_no": "DEMO-RTI-2026-00417",
+        "public_authority": "PWD PUNE",
+        "cpio_designation": "DESK OFFICER",
+        "reply_date": "2026-12-20",
+        "pages": "2",
+        "sections_invoked": "NONE",
+        "subject": "ROAD REPAIRS 2025-26"
+      }
+    }
+  },
+  {
+    "file": "shape-tender_award.pdf",
+    "kind": "shape",
+    "receipt": "R1_idx1_at_3",
+    "expected": {
+      "record_type": "tender_award",
+      "issued_at": "2026-12-18",
+      "fields": {
+        "tender_no": "DEMO-TND-2026-0031",
+        "work_name": "CANAL LINING KM 12-15",
+        "awardee": "SAHYADRI INFRA PVT LTD",
+        "award_value_inr": "4820000",
+        "award_date": "2026-12-18",
+        "authority": "IRRIGATION DEPT PUNE"
+      }
+    }
+  },
+  {
+    "file": "no-qr.pdf",
+    "kind": "body",
+    "receipt": null,
+    "expected": {
+      "record_type": "land_extract_7_12",
+      "issued_at": "2027-01-14",
+      "fields": {
+        "extract_no": "DEMO-712-2027-000117",
+        "village": "BANER",
+        "gat_no": "117",
+        "hissa": "2",
+        "area_hectare": "0.40",
+        "holder_name": "SUNITA R PATIL",
+        "mutation_no": "M-42",
+        "mutation_date": "2026-11-12"
+      }
+    }
+  }
+]
