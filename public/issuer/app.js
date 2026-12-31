@@ -3,10 +3,10 @@ import { ml_dsa44 } from "/monitor/vendor/noble-mldsa.js";
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const samples = {
-  income_certificate: { certificate_no: "DEMO-INC-2026-004213", application_no: "DEMO-SRN-884210", applicant_name: "RAMESH K JADHAV", annual_income_inr: "120000", financial_year: "2026-27", purpose: "SCHOLARSHIP", issued_at: "2027-01-02" },
-  caste_certificate: { certificate_no: "DEMO-CAS-2026-001187", application_no: "DEMO-SRN-771204", applicant_name: "ANITA S KALE", category: "OBC", purpose: "EDUCATION", issued_at: "2027-01-03" },
-  birth_certificate: { certificate_no: "DEMO-BRT-2026-000981", registration_no: "DEMO-REG-2026-04417", child_name: "AARAV R DESHMUKH", date_of_birth: "2024-08-14", sex: "M", place_of_birth: "PUNE", issued_at: "2027-01-04" },
-  land_extract_7_12: { extract_no: "DEMO-712-2027-000117", village: "BANER", gat_no: "117", hissa: "2", area_hectare: "0.40", holder_name: "SUNITA R PATIL", mutation_no: "M-42", mutation_date: "2026-11-12", issued_at: "2027-01-14" },
+  income_certificate: { certificate_no: "DEMO-INC-2026-004213", application_no: "DEMO-SRN-884210", applicant_name: "RAMESH K JADHAV", annual_income_inr: "120000", financial_year: "2026-27", purpose: "SCHOLARSHIP", issued_at: "2026-12-30" },
+  caste_certificate: { certificate_no: "DEMO-CAS-2026-001187", application_no: "DEMO-SRN-771204", applicant_name: "ANITA S KALE", category: "OBC", purpose: "EDUCATION", issued_at: "2026-12-29" },
+  birth_certificate: { certificate_no: "DEMO-BRT-2026-000981", registration_no: "DEMO-REG-2026-04417", child_name: "AARAV R DESHMUKH", date_of_birth: "2024-08-14", sex: "M", place_of_birth: "PUNE", issued_at: "2026-12-28" },
+  land_extract_7_12: { extract_no: "DEMO-712-2026-000117", village: "BANER", gat_no: "117", hissa: "2", area_hectare: "0.40", holder_name: "SUNITA R PATIL", mutation_no: "M-42", mutation_date: "2026-11-12", issued_at: "2026-12-27" },
   rti_reply: { registration_no: "DEMO-RTI-2026-00417", public_authority: "PWD PUNE", cpio_designation: "DESK OFFICER", reply_date: "2026-12-20", pages: "2", sections_invoked: "NONE", subject: "ROAD REPAIRS 2025-26", issued_at: "2026-12-20" },
   tender_award: { tender_no: "DEMO-TND-2026-0031", work_name: "CANAL LINING KM 12-15", awardee: "SAHYADRI INFRA PVT LTD", award_value_inr: "4820000", award_date: "2026-12-18", authority: "IRRIGATION DEPT PUNE", issued_at: "2026-12-18" },
 };
