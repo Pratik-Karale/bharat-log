@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#3730a3" />
+    <title>Bharat Log Verifier</title>
+    <link rel="manifest" href="/verify/manifest.webmanifest" />
+    <link rel="icon" href="/verify/icons/favicon.svg" />
+    <link rel="stylesheet" href="/verify/style.css" />
+    <script defer src="/verify/vendor/jsQR.js"></script>
+    <script type="module" src="/verify/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <button id="back" aria-label="Back to Verify" hidden>←</button
+      ><strong>Bharat Log<span> Verifier</span></strong
+      ><span id="connection"></span>
+    </header>
+    <main></main>
+    <nav aria-label="Main"></nav>
+    <div role="status" id="toast" hidden></div>
+    <dialog id="sheet"></dialog>
+    <dialog id="camera" aria-label="Scan QR code">
+      <h2>Point the camera at the QR code on the record.</h2>
+      <p>Look at the top-right or bottom of the Verification Block.</p>
+      <div class="view"><video playsinline muted></video></div>
+      <p role="status" id="scanError"></p>
+      <button id="torch" hidden>Toggle torch</button>
+      <button id="cancel">Cancel</button>
+    </dialog>
+  </body>
+</html>
